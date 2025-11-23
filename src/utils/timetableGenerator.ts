@@ -37,10 +37,23 @@ export type TimetableGrid = {
   };
 };
 
+export interface PreferredSlot {
+  day: string;
+  time: string;
+}
+
+// This maps userId -> courseId -> array of preferred slots for that course
+export interface UserCoursePreferences {
+  [userId: string]: {
+    [courseId: string]: PreferredSlot[];
+  };
+}
+
 export interface GeneratedTimetableResult {
   grid: TimetableGrid;
   conflictsFound: boolean;
   conflictDetails: string[];
+  preferenceViolations: string[]; // New field to report preference mismatches
 }
 
 const daysOfWeek = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
@@ -67,7 +80,8 @@ export const generateTimetable = async (
   teachersData: Item[],
   classroomsData: Item[],
   subjectsData: Item[],
-  coursesData: Course[]
+  coursesData: Course[],
+  allUsersCoursePreferences: UserCoursePreferences // New argument
 ): Promise<GeneratedTimetableResult> => {
 
   const teachersMap: { [id: string]: string } = {};
@@ -91,6 +105,7 @@ export const generateTimetable = async (
 
   let conflictsFound = false;
   const conflictDetails: string[] = [];
+  const preferenceViolations: string[] = []; // Initialize new array for preference violations
 
   // Track occupied resources to detect conflicts
   const teacherAvailability: { [teacherId: string]: { [day: string]: { [timeSlot: string]: string } } } = {};
@@ -170,6 +185,25 @@ export const generateTimetable = async (
         // This is a conflict, but it's already handled by teacher/classroom checks.
         // We can add a generic "slot occupied" conflict if needed, but resource-specific is better.
       }
+
+      // --- New: Check for preference violations ---
+      Object.entries(allUsersCoursePreferences).forEach(([userId, userPrefs]) => {
+        const courseSpecificPrefs = userPrefs[course.id];
+        if (courseSpecificPrefs && courseSpecificPrefs.length > 0) {
+          const isPreferredSlot = courseSpecificPrefs.some(
+            (pref) => pref.day === dayOfWeek && pref.time === slot
+          );
+
+          if (!isPreferredSlot) {
+            // We need to get the user's name/email for a more informative message.
+            // For now, we'll use the userId.
+            preferenceViolations.push(
+              `Course "${name}" is scheduled on ${dayOfWeek} at ${slot}, which is not a preferred slot for user ${userId}.`
+            );
+          }
+        }
+      });
+      // --- End preference violation check ---
     });
   });
 
@@ -177,6 +211,7 @@ export const generateTimetable = async (
     grid: timetableGrid,
     conflictsFound,
     conflictDetails,
+    preferenceViolations, // Return new array
   };
 };
 

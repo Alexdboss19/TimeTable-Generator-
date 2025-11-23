@@ -14,6 +14,7 @@ import {
   GeneratedTimetableResult,
   TimetableCell,
   Course,
+  UserCoursePreferences, // Import new interface
 } from "@/utils/timetableGenerator";
 
 // Define interfaces for data types (already defined in timetableGenerator.ts, but keeping for clarity if needed elsewhere)
@@ -38,6 +39,7 @@ const GenerateTimetablePage = () => {
   const [classrooms, setClassrooms] = useState<Item[]>([]);
   const [subjects, setSubjects] = useState<Item[]>([]);
   const [courses, setCourses] = useState<Course[]>([]);
+  const [allUsersPreferences, setAllUsersPreferences] = useState<UserCoursePreferences>({}); // New state for all user preferences
   const [loadingData, setLoadingData] = useState(true);
   const [generating, setGenerating] = useState(false);
   const [generatedTimetable, setGeneratedTimetable] = useState<GeneratedTimetableResult | null>(null);
@@ -49,11 +51,12 @@ const GenerateTimetablePage = () => {
     const fetchData = async () => {
       setLoadingData(true);
       try {
-        const [teachersSnap, classroomsSnap, subjectsSnap, coursesSnap] = await Promise.all([
+        const [teachersSnap, classroomsSnap, subjectsSnap, coursesSnap, usersSnap] = await Promise.all([
           getDocs(collection(db, "teachers")),
           getDocs(collection(db, "classrooms")),
           getDocs(collection(db, "subjects")),
           getDocs(collection(db, "courses")),
+          getDocs(collection(db, "users")), // Fetch all users to get preferences
         ]);
 
         setTeachers(teachersSnap.docs.map((doc) => ({ id: doc.id, name: doc.data().name })));
@@ -73,6 +76,16 @@ const GenerateTimetablePage = () => {
             priorityWeight: doc.data().priorityWeight || 5, // Default to 5 if not set
           }))
         );
+
+        const preferences: UserCoursePreferences = {};
+        usersSnap.docs.forEach(userDoc => {
+          const userData = userDoc.data();
+          if (userData.coursePreferences) {
+            preferences[userDoc.id] = userData.coursePreferences;
+          }
+        });
+        setAllUsersPreferences(preferences);
+
         showSuccess("All data loaded successfully for timetable generation.");
       } catch (error) {
         console.error("Error fetching data for timetable generation: ", error);
@@ -108,14 +121,14 @@ const GenerateTimetablePage = () => {
     setSelectedSavedTimetable(null); // Clear selected saved timetable
     try {
       showSuccess("Timetable generation initiated.");
-      // Pass the fetched data directly to the generateTimetable function
-      const result = await generateTimetable(teachers, classrooms, subjects, courses);
+      // Pass the fetched data directly to the generateTimetable function, including user preferences
+      const result = await generateTimetable(teachers, classrooms, subjects, courses, allUsersPreferences);
       setGeneratedTimetable(result);
 
-      if (result.conflictsFound) {
-        showError("Timetable generated with conflicts. Please review the details below.");
+      if (result.conflictsFound || result.preferenceViolations.length > 0) {
+        showError("Timetable generated with issues. Please review conflicts and preference violations below.");
       } else {
-        showSuccess("Timetable generated successfully with no conflicts!");
+        showSuccess("Timetable generated successfully with no conflicts or preference violations!");
       }
     } catch (error) {
       console.error("Error generating timetable: ", error);
@@ -184,20 +197,35 @@ const GenerateTimetablePage = () => {
             {selectedSavedTimetable ? `Viewing Saved Timetable from ${selectedSavedTimetable.generatedAt.toLocaleDateString()} ${selectedSavedTimetable.generatedAt.toLocaleTimeString()}` : "Generated Timetable"}
           </h3>
 
-          {displayTimetable.conflictsFound && (
+          {(displayTimetable.conflictsFound || displayTimetable.preferenceViolations.length > 0) && (
             <Card className="mb-6 border-red-500 dark:border-red-700 bg-red-50 dark:bg-red-950">
               <CardHeader>
-                <CardTitle className="text-red-700 dark:text-red-300">Conflicts Detected!</CardTitle>
+                <CardTitle className="text-red-700 dark:text-red-300">Issues Detected!</CardTitle>
                 <CardDescription className="text-red-600 dark:text-red-400">
                   The following issues were found in the generated timetable:
                 </CardDescription>
               </CardHeader>
               <CardContent>
-                <ul className="list-disc list-inside text-red-800 dark:text-red-200">
-                  {displayTimetable.conflictDetails.map((conflict, index) => (
-                    <li key={index}>{conflict}</li>
-                  ))}
-                </ul>
+                {displayTimetable.conflictsFound && (
+                  <div className="mb-4">
+                    <h4 className="font-semibold text-red-700 dark:text-red-300">Conflicts:</h4>
+                    <ul className="list-disc list-inside text-red-800 dark:text-red-200">
+                      {displayTimetable.conflictDetails.map((conflict, index) => (
+                        <li key={`conflict-${index}`}>{conflict}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                {displayTimetable.preferenceViolations.length > 0 && (
+                  <div>
+                    <h4 className="font-semibold text-orange-700 dark:text-orange-300">Preference Violations:</h4>
+                    <ul className="list-disc list-inside text-orange-800 dark:text-orange-200">
+                      {displayTimetable.preferenceViolations.map((violation, index) => (
+                        <li key={`violation-${index}`}>{violation}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
               </CardContent>
             </Card>
           )}
@@ -312,10 +340,10 @@ const GenerateTimetablePage = () => {
                       By: {st.generatedBy.displayName || st.generatedBy.email}
                     </p>
                   </div>
-                  {st.conflictsFound ? (
-                    <span className="text-sm text-red-600 dark:text-red-400 font-medium">Conflicts: Yes</span>
+                  {st.conflictsFound || st.preferenceViolations.length > 0 ? (
+                    <span className="text-sm text-red-600 dark:text-red-400 font-medium">Issues: Yes</span>
                   ) : (
-                    <span className="text-sm text-green-600 dark:text-green-400 font-medium">Conflicts: No</span>
+                    <span className="text-sm text-green-600 dark:text-green-400 font-medium">Issues: No</span>
                   )}
                 </li>
               ))}
@@ -356,6 +384,14 @@ const GenerateTimetablePage = () => {
                 <h3 className="font-semibold text-lg mb-2">Courses ({courses.length})</h3>
                 <ul className="list-disc list-inside text-sm text-gray-700 dark:text-gray-300">
                   {courses.map((c) => <li key={c.id}>{c.name} (Day: {c.dayOfWeek}, Time: {c.startTime}-{c.endTime}, Slots: {c.requiredWeeklySlots}, Priority: {c.priorityWeight})</li>)}
+                </ul>
+              </div>
+              <div>
+                <h3 className="font-semibold text-lg mb-2">User Preferences (for {Object.keys(allUsersPreferences).length} users)</h3>
+                <ul className="list-disc list-inside text-sm text-gray-700 dark:text-gray-300">
+                  {Object.entries(allUsersPreferences).map(([userId, prefs]) => (
+                    <li key={userId}>User {userId} has preferences for {Object.keys(prefs).length} courses.</li>
+                  ))}
                 </ul>
               </div>
             </>
