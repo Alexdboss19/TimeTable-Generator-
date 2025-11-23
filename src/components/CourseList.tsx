@@ -5,9 +5,10 @@ import { db } from "@/lib/firebase";
 import { collection, onSnapshot, query, orderBy, deleteDoc, doc } from "firebase/firestore";
 import { CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Trash2, Plus, Minus } from "lucide-react"; // Import Plus and Minus icons
+import { Trash2, Pencil, Plus, Minus } from "lucide-react"; // Import Pencil icon
 import { showError, showSuccess } from "@/utils/toast";
 import { useAuth } from "./AuthContext"; // Import useAuth
+import EditCourseDialog from "./EditCourseDialog"; // Import the new dialog component
 
 interface Course {
   id: string;
@@ -33,6 +34,8 @@ const CourseList = () => {
   const [classroomsMap, setClassroomsMap] = useState<ItemMap>({});
   const [loadingDelete, setLoadingDelete] = useState<string | null>(null);
   const [loadingEnroll, setLoadingEnroll] = useState<string | null>(null); // State for enrollment loading
+  const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
+  const [selectedCourse, setSelectedCourse] = useState<Course | null>(null);
 
   useEffect(() => {
     const unsubscribeCourses = onSnapshot(query(collection(db, "courses"), orderBy("createdAt", "desc")), (snapshot) => {
@@ -85,6 +88,16 @@ const CourseList = () => {
     }
   };
 
+  const handleEditClick = (course: Course) => {
+    setSelectedCourse(course);
+    setIsEditDialogOpen(true);
+  };
+
+  const handleCloseEditDialog = () => {
+    setIsEditDialogOpen(false);
+    setSelectedCourse(null);
+  };
+
   const handleToggleEnrollment = async (courseId: string) => {
     setLoadingEnroll(courseId);
     await toggleEnrollment(courseId);
@@ -131,18 +144,27 @@ const CourseList = () => {
                     </Button>
                   )}
                   {role === "admin" && (
-                    <Button
-                      variant="destructive"
-                      size="icon"
-                      onClick={() => handleDeleteCourse(course.id)}
-                      disabled={loadingDelete === course.id}
-                    >
-                      {loadingDelete === course.id ? (
-                        <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
-                      ) : (
-                        <Trash2 className="h-4 w-4" />
-                      )}
-                    </Button>
+                    <>
+                      <Button
+                        variant="outline"
+                        size="icon"
+                        onClick={() => handleEditClick(course)}
+                      >
+                        <Pencil className="h-4 w-4" />
+                      </Button>
+                      <Button
+                        variant="destructive"
+                        size="icon"
+                        onClick={() => handleDeleteCourse(course.id)}
+                        disabled={loadingDelete === course.id}
+                      >
+                        {loadingDelete === course.id ? (
+                          <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                        ) : (
+                          <Trash2 className="h-4 w-4" />
+                        )}
+                      </Button>
+                    </>
                   )}
                 </div>
               </li>
@@ -150,6 +172,11 @@ const CourseList = () => {
           })}
         </ul>
       )}
+      <EditCourseDialog
+        isOpen={isEditDialogOpen}
+        onClose={handleCloseEditDialog}
+        course={selectedCourse}
+      />
     </CardContent>
   );
 };
