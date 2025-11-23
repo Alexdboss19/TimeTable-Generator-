@@ -1,4 +1,5 @@
-// src/App.tsx
+"use client";
+
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -10,6 +11,7 @@ import Login from "./pages/Login";
 import { AuthProvider } from "./components/AuthContext";
 import ProtectedRoute from "./components/ProtectedRoute";
 import Layout from "./components/Layout";
+import ManageDataPage from "./pages/ManageDataPage"; // Import the new page
 
 const queryClient = new QueryClient();
 
@@ -37,11 +39,7 @@ const App = () => (
               element={
                 <ProtectedRoute allowedRoles={["admin"]}>
                   <Layout>
-                    {/* Placeholder for Manage Data Page */}
-                    <div className="p-4">
-                      <h2 className="text-3xl font-bold">Manage Data</h2>
-                      <p className="text-gray-600">This page will allow admins to add/edit/delete teachers, classrooms, and subjects.</p>
-                    </div>
+                    <ManageDataPage /> {/* Render the new ManageDataPage */}
                   </Layout>
                 </ProtectedRoute>
               }
