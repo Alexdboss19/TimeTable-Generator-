@@ -3,10 +3,11 @@
 import React, { useEffect, useState } from "react";
 import { db } from "@/lib/firebase";
 import { collection, onSnapshot, query, orderBy, deleteDoc, doc } from "firebase/firestore";
-import { Card, CardContent } from "@/components/ui/card";
+import { CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Trash2 } from "lucide-react";
+import { Trash2, Pencil } from "lucide-react"; // Import Pencil icon
 import { showError, showSuccess } from "@/utils/toast";
+import EditTeacherDialog from "./EditTeacherDialog"; // Import the new dialog component
 
 interface Teacher {
   id: string;
@@ -17,6 +18,8 @@ interface Teacher {
 const TeacherList = () => {
   const [teachers, setTeachers] = useState<Teacher[]>([]);
   const [loadingDelete, setLoadingDelete] = useState<string | null>(null);
+  const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
+  const [selectedTeacher, setSelectedTeacher] = useState<Teacher | null>(null);
 
   useEffect(() => {
     const q = query(collection(db, "teachers"), orderBy("createdAt", "desc"));
@@ -47,6 +50,16 @@ const TeacherList = () => {
     }
   };
 
+  const handleEditClick = (teacher: Teacher) => {
+    setSelectedTeacher(teacher);
+    setIsEditDialogOpen(true);
+  };
+
+  const handleCloseEditDialog = () => {
+    setIsEditDialogOpen(false);
+    setSelectedTeacher(null);
+  };
+
   return (
     <CardContent className="mt-4 rounded-md border p-4">
       {teachers.length === 0 ? (
@@ -59,22 +72,36 @@ const TeacherList = () => {
               className="flex items-center justify-between rounded-md bg-gray-50 p-3 dark:bg-gray-800"
             >
               <span className="text-gray-800 dark:text-gray-200">{teacher.name}</span>
-              <Button
-                variant="destructive"
-                size="icon"
-                onClick={() => handleDeleteTeacher(teacher.id)}
-                disabled={loadingDelete === teacher.id}
-              >
-                {loadingDelete === teacher.id ? (
-                  <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
-                ) : (
-                  <Trash2 className="h-4 w-4" />
-                )}
-              </Button>
+              <div className="flex space-x-2">
+                <Button
+                  variant="outline"
+                  size="icon"
+                  onClick={() => handleEditClick(teacher)}
+                >
+                  <Pencil className="h-4 w-4" />
+                </Button>
+                <Button
+                  variant="destructive"
+                  size="icon"
+                  onClick={() => handleDeleteTeacher(teacher.id)}
+                  disabled={loadingDelete === teacher.id}
+                >
+                  {loadingDelete === teacher.id ? (
+                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                  ) : (
+                    <Trash2 className="h-4 w-4" />
+                  )}
+                </Button>
+              </div>
             </li>
           ))}
         </ul>
       )}
+      <EditTeacherDialog
+        isOpen={isEditDialogOpen}
+        onClose={handleCloseEditDialog}
+        teacher={selectedTeacher}
+      />
     </CardContent>
   );
 };
