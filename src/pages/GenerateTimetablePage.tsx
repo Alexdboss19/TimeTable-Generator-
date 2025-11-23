@@ -4,8 +4,9 @@ import React, { useEffect, useState } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { db } from "@/lib/firebase";
-import { collection, getDocs } from "firebase/firestore";
+import { collection, getDocs, addDoc, onSnapshot, query, orderBy } from "firebase/firestore";
 import { showError, showSuccess } from "@/utils/toast";
+import { useAuth } from "@/components/AuthContext";
 import {
   generateTimetable,
   daysOfWeek,
@@ -21,7 +22,18 @@ interface Item {
   name: string;
 }
 
+interface SavedTimetable extends GeneratedTimetableResult {
+  id: string;
+  generatedAt: Date;
+  generatedBy: {
+    uid: string;
+    displayName: string | null;
+    email: string | null;
+  };
+}
+
 const GenerateTimetablePage = () => {
+  const { user } = useAuth();
   const [teachers, setTeachers] = useState<Item[]>([]);
   const [classrooms, setClassrooms] = useState<Item[]>([]);
   const [subjects, setSubjects] = useState<Item[]>([]);
@@ -29,6 +41,9 @@ const GenerateTimetablePage = () => {
   const [loadingData, setLoadingData] = useState(true);
   const [generating, setGenerating] = useState(false);
   const [generatedTimetable, setGeneratedTimetable] = useState<GeneratedTimetableResult | null>(null);
+  const [savedTimetables, setSavedTimetables] = useState<SavedTimetable[]>([]);
+  const [selectedSavedTimetable, setSelectedSavedTimetable] = useState<SavedTimetable | null>(null);
+  const [savingTimetable, setSavingTimetable] = useState(false);
 
   useEffect(() => {
     const fetchData = async () => {
@@ -66,10 +81,29 @@ const GenerateTimetablePage = () => {
     };
 
     fetchData();
+
+    // Subscribe to saved timetables
+    const unsubscribeSavedTimetables = onSnapshot(query(collection(db, "generatedTimetables"), orderBy("generatedAt", "desc")), (snapshot) => {
+      const timetablesData = snapshot.docs.map((doc) => ({
+        id: doc.id,
+        ...doc.data(),
+        generatedAt: doc.data().generatedAt.toDate(), // Convert Firestore Timestamp to Date
+      })) as SavedTimetable[];
+      setSavedTimetables(timetablesData);
+    }, (error) => {
+      console.error("Error fetching saved timetables: ", error);
+      showError("Failed to load saved timetables.");
+    });
+
+    return () => {
+      unsubscribeSavedTimetables();
+    };
   }, []);
 
   const handleGenerateTimetable = async () => {
     setGenerating(true);
+    setGeneratedTimetable(null); // Clear previous generated timetable
+    setSelectedSavedTimetable(null); // Clear selected saved timetable
     try {
       showSuccess("Timetable generation initiated.");
       const result = await generateTimetable();
@@ -88,6 +122,35 @@ const GenerateTimetablePage = () => {
     }
   };
 
+  const handleSaveTimetable = async () => {
+    if (!generatedTimetable || !user) {
+      showError("No timetable to save or user not logged in.");
+      return;
+    }
+
+    setSavingTimetable(true);
+    try {
+      await addDoc(collection(db, "generatedTimetables"), {
+        ...generatedTimetable,
+        generatedAt: new Date(),
+        generatedBy: {
+          uid: user.uid,
+          displayName: user.displayName,
+          email: user.email,
+        },
+      });
+      showSuccess("Timetable saved successfully!");
+      setGeneratedTimetable(null); // Clear generated timetable after saving
+    } catch (error) {
+      console.error("Error saving timetable: ", error);
+      showError("Failed to save timetable.");
+    } finally {
+      setSavingTimetable(false);
+    }
+  };
+
+  const displayTimetable = selectedSavedTimetable || generatedTimetable;
+
   return (
     <div className="p-4">
       <h2 className="mb-6 text-3xl font-bold text-gray-900 dark:text-gray-100">Generate Timetable</h2>
@@ -100,18 +163,25 @@ const GenerateTimetablePage = () => {
           <CardTitle>Timetable Generation</CardTitle>
           <CardDescription>Initiate the process to create a new timetable.</CardDescription>
         </CardHeader>
-        <CardContent className="flex justify-center">
+        <CardContent className="flex flex-col items-center gap-4">
           <Button onClick={handleGenerateTimetable} className="w-full max-w-xs" disabled={loadingData || generating}>
             {generating ? "Generating..." : "Generate Timetable"}
           </Button>
+          {generatedTimetable && (
+            <Button onClick={handleSaveTimetable} className="w-full max-w-xs" disabled={savingTimetable}>
+              {savingTimetable ? "Saving..." : "Save Timetable"}
+            </Button>
+          )}
         </CardContent>
       </Card>
 
-      {generatedTimetable && (
+      {displayTimetable && (
         <div className="mt-8">
-          <h3 className="mb-4 text-2xl font-bold text-gray-900 dark:text-gray-100">Generated Timetable</h3>
+          <h3 className="mb-4 text-2xl font-bold text-gray-900 dark:text-gray-100">
+            {selectedSavedTimetable ? `Viewing Saved Timetable from ${selectedSavedTimetable.generatedAt.toLocaleDateString()} ${selectedSavedTimetable.generatedAt.toLocaleTimeString()}` : "Generated Timetable"}
+          </h3>
 
-          {generatedTimetable.conflictsFound && (
+          {displayTimetable.conflictsFound && (
             <Card className="mb-6 border-red-500 dark:border-red-700 bg-red-50 dark:bg-red-950">
               <CardHeader>
                 <CardTitle className="text-red-700 dark:text-red-300">Conflicts Detected!</CardTitle>
@@ -121,7 +191,7 @@ const GenerateTimetablePage = () => {
               </CardHeader>
               <CardContent>
                 <ul className="list-disc list-inside text-red-800 dark:text-red-200">
-                  {generatedTimetable.conflictDetails.map((conflict, index) => (
+                  {displayTimetable.conflictDetails.map((conflict, index) => (
                     <li key={index}>{conflict}</li>
                   ))}
                 </ul>
@@ -136,7 +206,7 @@ const GenerateTimetablePage = () => {
               <span>Course Scheduled</span>
             </div>
             <div className="flex items-center">
-              <span className="h-4 w-4 rounded-sm bg-red-100 dark:bg-red-900 border border-red-300 dark:border-red-700 mr-2"></span>
+              <span className="h-4 w-4 rounded-sm bg-red-100 dark:bg-red-900 border border-red-300 dark:border-700 mr-2"></span>
               <span>Conflict</span>
             </div>
             <div className="flex items-center">
@@ -165,7 +235,7 @@ const GenerateTimetablePage = () => {
                         {time}
                       </td>
                       {daysOfWeek.map((day) => {
-                        const cell: TimetableCell = generatedTimetable.grid[day]?.[time];
+                        const cell: TimetableCell = displayTimetable.grid[day]?.[time];
                         const course = cell?.course;
                         const conflicts = cell?.conflicts || [];
 
@@ -208,6 +278,45 @@ const GenerateTimetablePage = () => {
           </Card>
         </div>
       )}
+
+      <Card className="w-full max-w-2xl mx-auto mt-8">
+        <CardHeader>
+          <CardTitle>Past Generated Timetables</CardTitle>
+          <CardDescription>Select a previously generated timetable to view its details.</CardDescription>
+        </CardHeader>
+        <CardContent className="grid gap-4">
+          {savedTimetables.length === 0 ? (
+            <p className="text-center text-gray-500 dark:text-gray-400">No timetables saved yet.</p>
+          ) : (
+            <ul className="space-y-2">
+              {savedTimetables.map((st) => (
+                <li
+                  key={st.id}
+                  className="flex items-center justify-between rounded-md bg-gray-50 p-3 dark:bg-gray-800 cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700"
+                  onClick={() => {
+                    setSelectedSavedTimetable(st);
+                    setGeneratedTimetable(null); // Clear newly generated timetable when viewing a saved one
+                  }}
+                >
+                  <div className="flex-1">
+                    <p className="font-semibold text-gray-800 dark:text-gray-200">
+                      Generated on {st.generatedAt.toLocaleDateString()} at {st.generatedAt.toLocaleTimeString()}
+                    </p>
+                    <p className="text-sm text-gray-600 dark:text-gray-400">
+                      By: {st.generatedBy.displayName || st.generatedBy.email}
+                    </p>
+                  </div>
+                  {st.conflictsFound ? (
+                    <span className="text-sm text-red-600 dark:text-red-400 font-medium">Conflicts: Yes</span>
+                  ) : (
+                    <span className="text-sm text-green-600 dark:text-green-400 font-medium">Conflicts: No</span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </CardContent>
+      </Card>
 
       <Card className="w-full max-w-2xl mx-auto mt-8">
         <CardHeader>
