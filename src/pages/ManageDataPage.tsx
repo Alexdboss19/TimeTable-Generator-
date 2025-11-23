@@ -6,6 +6,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import TeacherForm from "@/components/TeacherForm"; // Import TeacherForm
+import TeacherList from "@/components/TeacherList"; // Import TeacherList
 
 const ManageDataPage = () => {
   return (
@@ -28,17 +30,8 @@ const ManageDataPage = () => {
               <CardDescription>Add new teachers or view existing ones.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="flex space-x-2">
-                <div className="grid flex-1 gap-2">
-                  <Label htmlFor="teacherName">Teacher Name</Label>
-                  <Input id="teacherName" placeholder="e.g., John Doe" />
-                </div>
-                <Button className="self-end">Add Teacher</Button>
-              </div>
-              {/* Placeholder for teachers list */}
-              <div className="mt-4 rounded-md border p-4">
-                <p className="text-sm text-gray-500 dark:text-gray-400">Teacher list will appear here.</p>
-              </div>
+              <TeacherForm /> {/* Use the TeacherForm component */}
+              <TeacherList /> {/* Use the TeacherList component */}
             </CardContent>
           </Card>
         </TabsContent>
