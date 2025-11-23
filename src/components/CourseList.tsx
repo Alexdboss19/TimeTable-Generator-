@@ -1,0 +1,125 @@
+"use client";
+
+import React, { useEffect, useState } from "react";
+import { db } from "@/lib/firebase";
+import { collection, onSnapshot, query, orderBy, deleteDoc, doc } from "firebase/firestore";
+import { CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Trash2 } from "lucide-react";
+import { showError, showSuccess } from "@/utils/toast";
+
+interface Course {
+  id: string;
+  name: string;
+  subjectId: string;
+  teacherId: string;
+  classroomId: string;
+  dayOfWeek: string;
+  startTime: string;
+  endTime: string;
+  createdAt: Date;
+}
+
+interface ItemMap {
+  [id: string]: string;
+}
+
+const CourseList = () => {
+  const [courses, setCourses] = useState<Course[]>([]);
+  const [subjectsMap, setSubjectsMap] = useState<ItemMap>({});
+  const [teachersMap, setTeachersMap] = useState<ItemMap>({});
+  const [classroomsMap, setClassroomsMap] = useState<ItemMap>({});
+  const [loadingDelete, setLoadingDelete] = useState<string | null>(null);
+
+  useEffect(() => {
+    const unsubscribeCourses = onSnapshot(query(collection(db, "courses"), orderBy("createdAt", "desc")), (snapshot) => {
+      const coursesData = snapshot.docs.map((doc) => ({
+        id: doc.id,
+        ...doc.data(),
+      })) as Course[];
+      setCourses(coursesData);
+    }, (error) => {
+      console.error("Error fetching courses: ", error);
+      showError("Failed to load courses.");
+    });
+
+    const unsubscribeSubjects = onSnapshot(collection(db, "subjects"), (snapshot) => {
+      const map: ItemMap = {};
+      snapshot.docs.forEach((doc) => (map[doc.id] = doc.data().name));
+      setSubjectsMap(map);
+    });
+
+    const unsubscribeTeachers = onSnapshot(collection(db, "teachers"), (snapshot) => {
+      const map: ItemMap = {};
+      snapshot.docs.forEach((doc) => (map[doc.id] = doc.data().name));
+      setTeachersMap(map);
+    });
+
+    const unsubscribeClassrooms = onSnapshot(collection(db, "classrooms"), (snapshot) => {
+      const map: ItemMap = {};
+      snapshot.docs.forEach((doc) => (map[doc.id] = doc.data().name));
+      setClassroomsMap(map);
+    });
+
+    return () => {
+      unsubscribeCourses();
+      unsubscribeSubjects();
+      unsubscribeTeachers();
+      unsubscribeClassrooms();
+    };
+  }, []);
+
+  const handleDeleteCourse = async (id: string) => {
+    setLoadingDelete(id);
+    try {
+      await deleteDoc(doc(db, "courses", id));
+      showSuccess("Course deleted successfully!");
+    } catch (error) {
+      console.error("Error deleting course: ", error);
+      showError("Failed to delete course.");
+    } finally {
+      setLoadingDelete(null);
+    }
+  };
+
+  return (
+    <CardContent className="mt-4 rounded-md border p-4">
+      {courses.length === 0 ? (
+        <p className="text-sm text-gray-500 dark:text-gray-400">No courses added yet.</p>
+      ) : (
+        <ul className="space-y-2">
+          {courses.map((course) => (
+            <li
+              key={course.id}
+              className="flex flex-col sm:flex-row items-start sm:items-center justify-between rounded-md bg-gray-50 p-3 dark:bg-gray-800"
+            >
+              <div className="flex-1 text-gray-800 dark:text-gray-200 mb-2 sm:mb-0">
+                <p className="font-semibold">{course.name}</p>
+                <p className="text-sm text-gray-600 dark:text-gray-400">
+                  {subjectsMap[course.subjectId] || "Unknown Subject"} by {teachersMap[course.teacherId] || "Unknown Teacher"} in {classroomsMap[course.classroomId] || "Unknown Classroom"}
+                </p>
+                <p className="text-xs text-gray-500 dark:text-gray-500">
+                  {course.dayOfWeek}, {course.startTime} - {course.endTime}
+                </p>
+              </div>
+              <Button
+                variant="destructive"
+                size="icon"
+                onClick={() => handleDeleteCourse(course.id)}
+                disabled={loadingDelete === course.id}
+              >
+                {loadingDelete === course.id ? (
+                  <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                ) : (
+                  <Trash2 className="h-4 w-4" />
+                )}
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </CardContent>
+  );
+};
+
+export default CourseList;
