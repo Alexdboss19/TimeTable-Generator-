@@ -1,0 +1,158 @@
+"use client";
+
+import React, { useEffect, useState } from "react";
+import { db } from "@/lib/firebase";
+import { collection, onSnapshot, query, orderBy } from "firebase/firestore";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Label } from "@/components/ui/label";
+import { showError, showSuccess } from "@/utils/toast";
+import { useAuth } from "@/components/AuthContext";
+import { Course } from "@/utils/timetableGenerator"; // Re-using Course interface
+
+interface PreferredSlot {
+  day: string;
+  time: string;
+}
+
+const daysOfWeek = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
+const timeSlots = Array.from({ length: 10 }, (_, i) => {
+  const hour = 8 + i; // Starting from 8 AM
+  return `${hour.toString().padStart(2, '0')}:00`;
+});
+
+const CoursePreferencesPage = () => {
+  const { user, role, enrolledCourses, coursePreferences, updateCoursePreferences, loading: authLoading } = useAuth();
+  const [allCourses, setAllCourses] = useState<Course[]>([]);
+  const [loadingCourses, setLoadingCourses] = useState(true);
+  const [savingPreferences, setSavingPreferences] = useState<string | null>(null); // Track saving state per course
+
+  useEffect(() => {
+    if (role !== "user") {
+      setLoadingCourses(false);
+      return;
+    }
+
+    const unsubscribeCourses = onSnapshot(query(collection(db, "courses"), orderBy("name")), (snapshot) => {
+      const coursesData = snapshot.docs.map((doc) => ({
+        id: doc.id,
+        ...doc.data(),
+      })) as Course[];
+      setAllCourses(coursesData);
+      setLoadingCourses(false);
+    }, (error) => {
+      console.error("Error fetching courses: ", error);
+      showError("Failed to load courses.");
+      setLoadingCourses(false);
+    });
+
+    return () => unsubscribeCourses();
+  }, [role]);
+
+  const handleSlotToggle = (courseId: string, day: string, time: string) => {
+    const currentPrefs = coursePreferences[courseId] || [];
+    const slot: PreferredSlot = { day, time };
+    const isSelected = currentPrefs.some(
+      (p) => p.day === slot.day && p.time === slot.time
+    );
+
+    let newPrefs: PreferredSlot[];
+    if (isSelected) {
+      newPrefs = currentPrefs.filter(
+        (p) => !(p.day === slot.day && p.time === slot.time)
+      );
+    } else {
+      newPrefs = [...currentPrefs, slot];
+    }
+    
+    // Optimistically update UI
+    updateCoursePreferences(courseId, newPrefs);
+  };
+
+  const getEnrolledCourseDetails = () => {
+    return allCourses.filter(course => enrolledCourses.includes(course.id));
+  };
+
+  if (authLoading || loadingCourses) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gray-100 dark:bg-gray-900">
+        <p className="text-lg text-gray-700 dark:text-gray-300">Loading course preferences...</p>
+      </div>
+    );
+  }
+
+  if (role !== "user") {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gray-100 dark:bg-gray-900">
+        <p className="text-lg text-red-600 dark:text-red-400">Access Denied: Only students can manage course preferences.</p>
+      </div>
+    );
+  }
+
+  const enrolledCourseDetails = getEnrolledCourseDetails();
+
+  return (
+    <div className="p-4">
+      <h2 className="mb-6 text-3xl font-bold text-gray-900 dark:text-gray-100">My Course Preferences</h2>
+      <p className="mb-8 text-lg text-gray-700 dark:text-gray-300">
+        Select your preferred time slots for each of your enrolled courses.
+      </p>
+
+      {enrolledCourseDetails.length === 0 ? (
+        <Card>
+          <CardContent className="p-6 text-center text-gray-500 dark:text-gray-400">
+            You are not enrolled in any courses yet. Please enroll in courses from the "Manage Data" section (if admin) or wait for an admin to assign you.
+          </CardContent>
+        </Card>
+      ) : (
+        <div className="grid gap-6">
+          {enrolledCourseDetails.map((course) => (
+            <Card key={course.id}>
+              <CardHeader>
+                <CardTitle>{course.name}</CardTitle>
+                <CardDescription>
+                  Required Weekly Slots: {course.requiredWeeklySlots} | Priority: {course.priorityWeight}
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <p className="mb-4 text-sm text-gray-600 dark:text-gray-400">
+                  Select the time slots you are available or prefer for this course.
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
+                  {daysOfWeek.map((day) => (
+                    <div key={day} className="border rounded-md p-3 bg-gray-50 dark:bg-gray-800">
+                      <h4 className="font-semibold mb-2 text-gray-800 dark:text-gray-200">{day}</h4>
+                      <div className="grid gap-2">
+                        {timeSlots.map((time) => {
+                          const isSelected = (coursePreferences[course.id] || []).some(
+                            (p) => p.day === day && p.time === time
+                          );
+                          return (
+                            <div key={`${day}-${time}`} className="flex items-center space-x-2">
+                              <Checkbox
+                                id={`${course.id}-${day}-${time}`}
+                                checked={isSelected}
+                                onCheckedChange={() => handleSlotToggle(course.id, day, time)}
+                                disabled={savingPreferences === course.id}
+                              />
+                              <Label htmlFor={`${course.id}-${day}-${time}`} className="text-sm font-normal">
+                                {time}
+                              </Label>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default CoursePreferencesPage;

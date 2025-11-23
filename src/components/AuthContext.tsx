@@ -4,14 +4,21 @@ import { doc, getDoc, setDoc, updateDoc, arrayUnion, arrayRemove } from "firebas
 import { auth, db, googleProvider } from "@/lib/firebase";
 import { showSuccess, showError } from "@/utils/toast";
 
+interface PreferredSlot {
+  day: string;
+  time: string;
+}
+
 interface AuthContextType {
   user: User | null;
   role: "admin" | "user" | null;
-  enrolledCourses: string[]; // Added to store IDs of courses the user is enrolled in
+  enrolledCourses: string[];
+  coursePreferences: { [courseId: string]: PreferredSlot[] }; // Added to store preferred time slots for courses
   loading: boolean;
   signInWithGoogle: () => Promise<void>;
   logout: () => Promise<void>;
-  toggleEnrollment: (courseId: string) => Promise<void>; // Added function to enroll/unenroll
+  toggleEnrollment: (courseId: string) => Promise<void>;
+  updateCoursePreferences: (courseId: string, preferences: PreferredSlot[]) => Promise<void>; // New function
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -19,7 +26,8 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [user, setUser] = useState<User | null>(null);
   const [role, setRole] = useState<"admin" | "user" | null>(null);
-  const [enrolledCourses, setEnrolledCourses] = useState<string[]>([]); // State for enrolled courses
+  const [enrolledCourses, setEnrolledCourses] = useState<string[]>([]);
+  const [coursePreferences, setCoursePreferences] = useState<{ [courseId: string]: PreferredSlot[] }>({}); // State for course preferences
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -32,21 +40,25 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         if (userDoc.exists()) {
           const userData = userDoc.data();
           setRole(userData.role || "user");
-          setEnrolledCourses(userData.enrolledCourses || []); // Load enrolled courses
+          setEnrolledCourses(userData.enrolledCourses || []);
+          setCoursePreferences(userData.coursePreferences || {}); // Load course preferences
         } else {
           await setDoc(userDocRef, {
             email: currentUser.email,
             name: currentUser.displayName,
             role: "user",
-            enrolledCourses: [], // Initialize enrolled courses for new users
+            enrolledCourses: [],
+            coursePreferences: {}, // Initialize course preferences for new users
           });
           setRole("user");
           setEnrolledCourses([]);
+          setCoursePreferences({});
         }
       } else {
         setUser(null);
         setRole(null);
-        setEnrolledCourses([]); // Clear enrolled courses on logout
+        setEnrolledCourses([]);
+        setCoursePreferences({}); // Clear preferences on logout
       }
       setLoading(false);
     });
@@ -93,8 +105,14 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       if (isEnrolled) {
         await updateDoc(userDocRef, {
           enrolledCourses: arrayRemove(courseId),
+          [`coursePreferences.${courseId}`]: null, // Remove preferences for unenrolled course
         });
         setEnrolledCourses((prev) => prev.filter((id) => id !== courseId));
+        setCoursePreferences((prev) => {
+          const newPrefs = { ...prev };
+          delete newPrefs[courseId];
+          return newPrefs;
+        });
         showSuccess("Unenrolled from course.");
       } else {
         await updateDoc(userDocRef, {
@@ -109,8 +127,30 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     }
   };
 
+  const updateCoursePreferences = async (courseId: string, preferences: PreferredSlot[]) => {
+    if (!user) {
+      showError("You must be logged in to update course preferences.");
+      return;
+    }
+
+    const userDocRef = doc(db, "users", user.uid);
+    try {
+      await updateDoc(userDocRef, {
+        [`coursePreferences.${courseId}`]: preferences,
+      });
+      setCoursePreferences((prev) => ({
+        ...prev,
+        [courseId]: preferences,
+      }));
+      showSuccess("Course preferences updated successfully!");
+    } catch (error) {
+      console.error("Error updating course preferences: ", error);
+      showError("Failed to update course preferences.");
+    }
+  };
+
   return (
-    <AuthContext.Provider value={{ user, role, enrolledCourses, loading, signInWithGoogle, logout, toggleEnrollment }}>
+    <AuthContext.Provider value={{ user, role, enrolledCourses, coursePreferences, loading, signInWithGoogle, logout, toggleEnrollment, updateCoursePreferences }}>
       {children}
     </AuthContext.Provider>
   );

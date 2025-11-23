@@ -16,7 +16,8 @@ import GenerateTimetablePage from "./pages/GenerateTimetablePage";
 import ViewMyTimetablePage from "./pages/ViewMyTimetablePage";
 import SettingsPage from "./pages/SettingsPage";
 import UserManagementPage from "./pages/UserManagementPage";
-import TimetableSettingsPage from "./pages/TimetableSettingsPage"; // Import the new TimetableSettingsPage
+import TimetableSettingsPage from "./pages/TimetableSettingsPage";
+import CoursePreferencesPage from "./pages/CoursePreferencesPage"; // Import the new CoursePreferencesPage
 
 const queryClient = new QueryClient();
 
@@ -70,6 +71,16 @@ const App = () => (
               }
             />
             <Route
+              path="/course-preferences" // New route
+              element={
+                <ProtectedRoute allowedRoles={["user"]}>
+                  <Layout>
+                    <CoursePreferencesPage />
+                  </Layout>
+                </ProtectedRoute>
+              }
+            />
+            <Route
               path="/settings"
               element={
                 <ProtectedRoute allowedRoles={["admin", "user"]}>
@@ -94,7 +105,7 @@ const App = () => (
               element={
                 <ProtectedRoute allowedRoles={["admin"]}>
                   <Layout>
-                    <TimetableSettingsPage /> {/* New route for Timetable Settings */}
+                    <TimetableSettingsPage />
                   </Layout>
                 </ProtectedRoute>
               }
