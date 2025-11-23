@@ -50,20 +50,13 @@ const timeSlots = Array.from({ length: 10 }, (_, i) => {
 // Helper to get all 1-hour slots a course occupies
 const getOccupiedSlots = (startTime: string, endTime: string, allTimeSlots: string[]): string[] => {
   const startIdx = allTimeSlots.indexOf(startTime);
-  if (startIdx === -1) return [];
+  const endIdx = allTimeSlots.indexOf(endTime);
+
+  if (startIdx === -1 || endIdx === -1 || startIdx >= endIdx) return [];
 
   const occupied: string[] = [];
-  let currentIdx = startIdx;
-  let currentTime = startTime;
-
-  while (currentTime < endTime && currentIdx < allTimeSlots.length) {
-    occupied.push(currentTime);
-    currentIdx++;
-    if (currentIdx < allTimeSlots.length) {
-      currentTime = allTimeSlots[currentIdx];
-    } else {
-      break;
-    }
+  for (let i = startIdx; i < endIdx; i++) {
+    occupied.push(allTimeSlots[i]);
   }
   return occupied;
 };
@@ -114,8 +107,21 @@ export const generateTimetable = async (): Promise<GeneratedTimetableResult> => 
   courses.forEach(course => {
     const { id, name, teacherId, classroomId, dayOfWeek, startTime, endTime } = course;
 
-    if (!daysOfWeek.includes(dayOfWeek) || !timeSlots.includes(startTime)) {
-      conflictDetails.push(`Course "${name}" has an invalid day or start time.`);
+    // --- New validation for course duration ---
+    const startIdx = timeSlots.indexOf(startTime);
+    const endIdx = timeSlots.indexOf(endTime);
+
+    if (startIdx === -1 || endIdx === -1 || startIdx >= endIdx) {
+      conflictsFound = true;
+      conflictDetails.push(
+        `Course "${name}" has an invalid time range (${startTime} - ${endTime}). End time must be after start time and both must be valid slots.`
+      );
+      return; // Skip this course as it has invalid timing
+    }
+    // --- End new validation ---
+
+    if (!daysOfWeek.includes(dayOfWeek)) {
+      conflictDetails.push(`Course "${name}" has an invalid day of week: ${dayOfWeek}.`);
       conflictsFound = true;
       return;
     }
