@@ -5,9 +5,10 @@ import { db } from "@/lib/firebase";
 import { collection, onSnapshot, query, orderBy, deleteDoc, doc } from "firebase/firestore";
 import { CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Trash2, Pencil } from "lucide-react"; // Import Pencil icon
+import { Input } from "@/components/ui/input"; // Import Input component
+import { Trash2, Pencil } from "lucide-react";
 import { showError, showSuccess } from "@/utils/toast";
-import EditSubjectDialog from "./EditSubjectDialog"; // Import the new dialog component
+import EditSubjectDialog from "./EditSubjectDialog";
 
 interface Subject {
   id: string;
@@ -16,7 +17,9 @@ interface Subject {
 }
 
 const SubjectList = () => {
-  const [subjects, setSubjects] = useState<Subject[]>([]);
+  const [allSubjects, setAllSubjects] = useState<Subject[]>([]); // Store all subjects
+  const [filteredSubjects, setFilteredSubjects] = useState<Subject[]>([]); // Store filtered subjects
+  const [searchTerm, setSearchTerm] = useState(""); // State for search input
   const [loadingDelete, setLoadingDelete] = useState<string | null>(null);
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const [selectedSubject, setSelectedSubject] = useState<Subject | null>(null);
@@ -28,7 +31,7 @@ const SubjectList = () => {
         id: doc.id,
         ...doc.data(),
       })) as Subject[];
-      setSubjects(subjectsData);
+      setAllSubjects(subjectsData);
     }, (error) => {
       console.error("Error fetching subjects: ", error);
       showError("Failed to load subjects.");
@@ -36,6 +39,15 @@ const SubjectList = () => {
 
     return () => unsubscribe();
   }, []);
+
+  // Effect to filter subjects whenever allSubjects or searchTerm changes
+  useEffect(() => {
+    const lowercasedSearchTerm = searchTerm.toLowerCase();
+    const filtered = allSubjects.filter(subject =>
+      subject.name.toLowerCase().includes(lowercasedSearchTerm)
+    );
+    setFilteredSubjects(filtered);
+  }, [allSubjects, searchTerm]);
 
   const handleDeleteSubject = async (id: string) => {
     setLoadingDelete(id);
@@ -62,11 +74,19 @@ const SubjectList = () => {
 
   return (
     <CardContent className="mt-4 rounded-md border p-4">
-      {subjects.length === 0 ? (
-        <p className="text-sm text-gray-500 dark:text-gray-400">No subjects added yet.</p>
+      <div className="mb-4">
+        <Input
+          placeholder="Search subjects by name..."
+          value={searchTerm}
+          onChange={(e) => setSearchTerm(e.target.value)}
+          className="w-full"
+        />
+      </div>
+      {filteredSubjects.length === 0 ? (
+        <p className="text-sm text-gray-500 dark:text-gray-400">No subjects found.</p>
       ) : (
         <ul className="space-y-2">
-          {subjects.map((subject) => (
+          {filteredSubjects.map((subject) => (
             <li
               key={subject.id}
               className="flex items-center justify-between rounded-md bg-gray-50 p-3 dark:bg-gray-800"

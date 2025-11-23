@@ -5,9 +5,10 @@ import { db } from "@/lib/firebase";
 import { collection, onSnapshot, query, orderBy, deleteDoc, doc } from "firebase/firestore";
 import { CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Trash2, Pencil } from "lucide-react"; // Import Pencil icon
+import { Input } from "@/components/ui/input"; // Import Input component
+import { Trash2, Pencil } from "lucide-react";
 import { showError, showSuccess } from "@/utils/toast";
-import EditTeacherDialog from "./EditTeacherDialog"; // Import the new dialog component
+import EditTeacherDialog from "./EditTeacherDialog";
 
 interface Teacher {
   id: string;
@@ -16,7 +17,9 @@ interface Teacher {
 }
 
 const TeacherList = () => {
-  const [teachers, setTeachers] = useState<Teacher[]>([]);
+  const [allTeachers, setAllTeachers] = useState<Teacher[]>([]); // Store all teachers
+  const [filteredTeachers, setFilteredTeachers] = useState<Teacher[]>([]); // Store filtered teachers
+  const [searchTerm, setSearchTerm] = useState(""); // State for search input
   const [loadingDelete, setLoadingDelete] = useState<string | null>(null);
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const [selectedTeacher, setSelectedTeacher] = useState<Teacher | null>(null);
@@ -28,7 +31,7 @@ const TeacherList = () => {
         id: doc.id,
         ...doc.data(),
       })) as Teacher[];
-      setTeachers(teachersData);
+      setAllTeachers(teachersData);
     }, (error) => {
       console.error("Error fetching teachers: ", error);
       showError("Failed to load teachers.");
@@ -36,6 +39,15 @@ const TeacherList = () => {
 
     return () => unsubscribe();
   }, []);
+
+  // Effect to filter teachers whenever allTeachers or searchTerm changes
+  useEffect(() => {
+    const lowercasedSearchTerm = searchTerm.toLowerCase();
+    const filtered = allTeachers.filter(teacher =>
+      teacher.name.toLowerCase().includes(lowercasedSearchTerm)
+    );
+    setFilteredTeachers(filtered);
+  }, [allTeachers, searchTerm]);
 
   const handleDeleteTeacher = async (id: string) => {
     setLoadingDelete(id);
@@ -62,11 +74,19 @@ const TeacherList = () => {
 
   return (
     <CardContent className="mt-4 rounded-md border p-4">
-      {teachers.length === 0 ? (
-        <p className="text-sm text-gray-500 dark:text-gray-400">No teachers added yet.</p>
+      <div className="mb-4">
+        <Input
+          placeholder="Search teachers by name..."
+          value={searchTerm}
+          onChange={(e) => setSearchTerm(e.target.value)}
+          className="w-full"
+        />
+      </div>
+      {filteredTeachers.length === 0 ? (
+        <p className="text-sm text-gray-500 dark:text-gray-400">No teachers found.</p>
       ) : (
         <ul className="space-y-2">
-          {teachers.map((teacher) => (
+          {filteredTeachers.map((teacher) => (
             <li
               key={teacher.id}
               className="flex items-center justify-between rounded-md bg-gray-50 p-3 dark:bg-gray-800"
