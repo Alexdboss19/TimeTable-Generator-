@@ -6,8 +6,10 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import TeacherForm from "@/components/TeacherForm"; // Import TeacherForm
-import TeacherList from "@/components/TeacherList"; // Import TeacherList
+import TeacherForm from "@/components/TeacherForm";
+import TeacherList from "@/components/TeacherList";
+import ClassroomForm from "@/components/ClassroomForm"; // Import ClassroomForm
+import ClassroomList from "@/components/ClassroomList"; // Import ClassroomList
 
 const ManageDataPage = () => {
   return (
@@ -30,8 +32,8 @@ const ManageDataPage = () => {
               <CardDescription>Add new teachers or view existing ones.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              <TeacherForm /> {/* Use the TeacherForm component */}
-              <TeacherList /> {/* Use the TeacherList component */}
+              <TeacherForm />
+              <TeacherList />
             </CardContent>
           </Card>
         </TabsContent>
@@ -42,17 +44,8 @@ const ManageDataPage = () => {
               <CardDescription>Add new classrooms or view existing ones.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="flex space-x-2">
-                <div className="grid flex-1 gap-2">
-                  <Label htmlFor="classroomName">Classroom Name</Label>
-                  <Input id="classroomName" placeholder="e.g., Room 101" />
-                </div>
-                <Button className="self-end">Add Classroom</Button>
-              </div>
-              {/* Placeholder for classrooms list */}
-              <div className="mt-4 rounded-md border p-4">
-                <p className="text-sm text-gray-500 dark:text-gray-400">Classroom list will appear here.</p>
-              </div>
+              <ClassroomForm /> {/* Use the ClassroomForm component */}
+              <ClassroomList /> {/* Use the ClassroomList component */}
             </CardContent>
           </Card>
         </TabsContent>
