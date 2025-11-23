@@ -5,10 +5,11 @@ import { db } from "@/lib/firebase";
 import { collection, onSnapshot, query, orderBy, deleteDoc, doc } from "firebase/firestore";
 import { CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Trash2, Pencil, Plus, Minus } from "lucide-react"; // Import Pencil icon
+import { Input } from "@/components/ui/input"; // Import Input component
+import { Trash2, Pencil, Plus, Minus } from "lucide-react";
 import { showError, showSuccess } from "@/utils/toast";
-import { useAuth } from "./AuthContext"; // Import useAuth
-import EditCourseDialog from "./EditCourseDialog"; // Import the new dialog component
+import { useAuth } from "./AuthContext";
+import EditCourseDialog from "./EditCourseDialog";
 
 interface Course {
   id: string;
@@ -27,13 +28,15 @@ interface ItemMap {
 }
 
 const CourseList = () => {
-  const { role, enrolledCourses, toggleEnrollment } = useAuth(); // Get role, enrolledCourses, and toggleEnrollment from AuthContext
-  const [courses, setCourses] = useState<Course[]>([]);
+  const { role, enrolledCourses, toggleEnrollment } = useAuth();
+  const [allCourses, setAllCourses] = useState<Course[]>([]); // Store all courses
+  const [filteredCourses, setFilteredCourses] = useState<Course[]>([]); // Store filtered courses
+  const [searchTerm, setSearchTerm] = useState(""); // State for search input
   const [subjectsMap, setSubjectsMap] = useState<ItemMap>({});
   const [teachersMap, setTeachersMap] = useState<ItemMap>({});
   const [classroomsMap, setClassroomsMap] = useState<ItemMap>({});
   const [loadingDelete, setLoadingDelete] = useState<string | null>(null);
-  const [loadingEnroll, setLoadingEnroll] = useState<string | null>(null); // State for enrollment loading
+  const [loadingEnroll, setLoadingEnroll] = useState<string | null>(null);
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const [selectedCourse, setSelectedCourse] = useState<Course | null>(null);
 
@@ -43,7 +46,7 @@ const CourseList = () => {
         id: doc.id,
         ...doc.data(),
       })) as Course[];
-      setCourses(coursesData);
+      setAllCourses(coursesData);
     }, (error) => {
       console.error("Error fetching courses: ", error);
       showError("Failed to load courses.");
@@ -74,6 +77,18 @@ const CourseList = () => {
       unsubscribeClassrooms();
     };
   }, []);
+
+  // Effect to filter courses whenever allCourses or searchTerm changes
+  useEffect(() => {
+    const lowercasedSearchTerm = searchTerm.toLowerCase();
+    const filtered = allCourses.filter(course =>
+      course.name.toLowerCase().includes(lowercasedSearchTerm) ||
+      (subjectsMap[course.subjectId]?.toLowerCase().includes(lowercasedSearchTerm)) ||
+      (teachersMap[course.teacherId]?.toLowerCase().includes(lowercasedSearchTerm)) ||
+      (classroomsMap[course.classroomId]?.toLowerCase().includes(lowercasedSearchTerm))
+    );
+    setFilteredCourses(filtered);
+  }, [allCourses, searchTerm, subjectsMap, teachersMap, classroomsMap]);
 
   const handleDeleteCourse = async (id: string) => {
     setLoadingDelete(id);
@@ -106,11 +121,19 @@ const CourseList = () => {
 
   return (
     <CardContent className="mt-4 rounded-md border p-4">
-      {courses.length === 0 ? (
-        <p className="text-sm text-gray-500 dark:text-gray-400">No courses added yet.</p>
+      <div className="mb-4">
+        <Input
+          placeholder="Search courses by name, subject, teacher, or classroom..."
+          value={searchTerm}
+          onChange={(e) => setSearchTerm(e.target.value)}
+          className="w-full"
+        />
+      </div>
+      {filteredCourses.length === 0 ? (
+        <p className="text-sm text-gray-500 dark:text-gray-400">No courses found.</p>
       ) : (
         <ul className="space-y-2">
-          {courses.map((course) => {
+          {filteredCourses.map((course) => {
             const isEnrolled = enrolledCourses.includes(course.id);
             return (
               <li
