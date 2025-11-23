@@ -8,8 +8,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import TeacherForm from "@/components/TeacherForm";
 import TeacherList from "@/components/TeacherList";
-import ClassroomForm from "@/components/ClassroomForm"; // Import ClassroomForm
-import ClassroomList from "@/components/ClassroomList"; // Import ClassroomList
+import ClassroomForm from "@/components/ClassroomForm";
+import ClassroomList from "@/components/ClassroomList";
+import SubjectForm from "@/components/SubjectForm"; // Import SubjectForm
+import SubjectList from "@/components/SubjectList"; // Import SubjectList
 
 const ManageDataPage = () => {
   return (
@@ -44,8 +46,8 @@ const ManageDataPage = () => {
               <CardDescription>Add new classrooms or view existing ones.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              <ClassroomForm /> {/* Use the ClassroomForm component */}
-              <ClassroomList /> {/* Use the ClassroomList component */}
+              <ClassroomForm />
+              <ClassroomList />
             </CardContent>
           </Card>
         </TabsContent>
@@ -56,17 +58,8 @@ const ManageDataPage = () => {
               <CardDescription>Add new subjects or view existing ones.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="flex space-x-2">
-                <div className="grid flex-1 gap-2">
-                  <Label htmlFor="subjectName">Subject Name</Label>
-                  <Input id="subjectName" placeholder="e.g., Mathematics" />
-                </div>
-                <Button className="self-end">Add Subject</Button>
-              </div>
-              {/* Placeholder for subjects list */}
-              <div className="mt-4 rounded-md border p-4">
-                <p className="text-sm text-gray-500 dark:text-gray-400">Subject list will appear here.</p>
-              </div>
+              <SubjectForm /> {/* Use the SubjectForm component */}
+              <SubjectList /> {/* Use the SubjectList component */}
             </CardContent>
           </Card>
         </TabsContent>
