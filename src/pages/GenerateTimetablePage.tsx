@@ -12,8 +12,8 @@ import {
   timeSlots,
   GeneratedTimetableResult,
   TimetableCell,
-  Course, // Import Course interface from timetableGenerator
-} from "@/utils/timetableGenerator"; // Import the generation utility
+  Course,
+} from "@/utils/timetableGenerator";
 
 // Define interfaces for data types (already defined in timetableGenerator.ts, but keeping for clarity if needed elsewhere)
 interface Item {
@@ -25,7 +25,7 @@ const GenerateTimetablePage = () => {
   const [teachers, setTeachers] = useState<Item[]>([]);
   const [classrooms, setClassrooms] = useState<Item[]>([]);
   const [subjects, setSubjects] = useState<Item[]>([]);
-  const [courses, setCourses] = useState<Course[]>([]); // Use Course from timetableGenerator
+  const [courses, setCourses] = useState<Course[]>([]);
   const [loadingData, setLoadingData] = useState(true);
   const [generating, setGenerating] = useState(false);
   const [generatedTimetable, setGeneratedTimetable] = useState<GeneratedTimetableResult | null>(null);
@@ -129,6 +129,22 @@ const GenerateTimetablePage = () => {
             </Card>
           )}
 
+          <div className="mb-4 flex items-center space-x-4 text-sm text-gray-700 dark:text-gray-300">
+            <span className="font-semibold">Legend:</span>
+            <div className="flex items-center">
+              <span className="h-4 w-4 rounded-sm bg-blue-50 dark:bg-blue-900 border border-blue-200 dark:border-blue-700 mr-2"></span>
+              <span>Course Scheduled</span>
+            </div>
+            <div className="flex items-center">
+              <span className="h-4 w-4 rounded-sm bg-red-100 dark:bg-red-900 border border-red-300 dark:border-red-700 mr-2"></span>
+              <span>Conflict</span>
+            </div>
+            <div className="flex items-center">
+              <span className="h-4 w-4 rounded-sm bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 mr-2"></span>
+              <span>Empty Slot</span>
+            </div>
+          </div>
+
           <Card className="overflow-x-auto">
             <CardContent className="p-0">
               <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
@@ -156,7 +172,7 @@ const GenerateTimetablePage = () => {
                         return (
                           <td key={`${day}-${time}`} className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">
                             {course ? (
-                              <div className={`p-2 rounded-md border ${conflicts.length > 0 ? 'bg-red-100 dark:bg-red-900 border-red-300 dark:border-red-700' : 'bg-blue-50 dark:bg-blue-900 border-blue-200 dark:border-blue-700'}`}>
+                              <div className={`p-2 rounded-md border ${conflicts.length > 0 ? 'bg-red-100 dark:bg-red-900 border-red-300 dark:border-700' : 'bg-blue-50 dark:bg-blue-900 border-blue-200 dark:border-blue-700'}`}>
                                 <p className={`font-semibold ${conflicts.length > 0 ? 'text-red-800 dark:text-red-200' : 'text-blue-800 dark:text-blue-200'}`}>{course.name}</p>
                                 <p className="text-xs text-gray-600 dark:text-gray-400">
                                   {course.subjectName}
@@ -177,7 +193,9 @@ const GenerateTimetablePage = () => {
                                 )}
                               </div>
                             ) : (
-                              <span className="text-gray-400 dark:text-gray-600">-</span>
+                              <div className="p-2 rounded-md border border-gray-200 dark:border-gray-700 bg-gray-100 dark:bg-gray-800 text-gray-400 dark:text-gray-600">
+                                -
+                              </div>
                             )}
                           </td>
                         );
