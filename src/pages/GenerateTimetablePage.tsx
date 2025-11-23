@@ -106,7 +106,8 @@ const GenerateTimetablePage = () => {
     setSelectedSavedTimetable(null); // Clear selected saved timetable
     try {
       showSuccess("Timetable generation initiated.");
-      const result = await generateTimetable();
+      // Pass the fetched data directly to the generateTimetable function
+      const result = await generateTimetable(teachers, classrooms, subjects, courses);
       setGeneratedTimetable(result);
 
       if (result.conflictsFound) {

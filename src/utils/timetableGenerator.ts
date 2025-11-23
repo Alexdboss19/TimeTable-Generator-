@@ -61,33 +61,23 @@ const getOccupiedSlots = (startTime: string, endTime: string, allTimeSlots: stri
   return occupied;
 };
 
-export const generateTimetable = async (): Promise<GeneratedTimetableResult> => {
-  const [teachersSnap, classroomsSnap, subjectsSnap, coursesSnap] = await Promise.all([
-    getDocs(collection(db, "teachers")),
-    getDocs(collection(db, "classrooms")),
-    getDocs(collection(db, "subjects")),
-    getDocs(collection(db, "courses")),
-  ]);
+export const generateTimetable = async (
+  teachersData: Item[],
+  classroomsData: Item[],
+  subjectsData: Item[],
+  coursesData: Course[]
+): Promise<GeneratedTimetableResult> => {
 
   const teachersMap: { [id: string]: string } = {};
-  teachersSnap.docs.forEach((doc) => (teachersMap[doc.id] = doc.data().name));
+  teachersData.forEach((item) => (teachersMap[item.id] = item.name));
 
   const classroomsMap: { [id: string]: string } = {};
-  classroomsSnap.docs.forEach((doc) => (classroomsMap[doc.id] = doc.data().name));
+  classroomsData.forEach((item) => (classroomsMap[item.id] = item.name));
 
   const subjectsMap: { [id: string]: string } = {};
-  subjectsSnap.docs.forEach((doc) => (subjectsMap[doc.id] = doc.data().name));
+  subjectsData.forEach((item) => (subjectsMap[item.id] = item.name));
 
-  const courses: Course[] = coursesSnap.docs.map((doc) => ({
-    id: doc.id,
-    name: doc.data().name,
-    subjectId: doc.data().subjectId,
-    teacherId: doc.data().teacherId,
-    classroomId: doc.data().classroomId,
-    dayOfWeek: doc.data().dayOfWeek,
-    startTime: doc.data().startTime,
-    endTime: doc.data().endTime,
-  }));
+  const courses: Course[] = coursesData;
 
   const timetableGrid: TimetableGrid = {};
   daysOfWeek.forEach(day => {
