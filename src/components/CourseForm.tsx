@@ -28,6 +28,8 @@ const CourseForm = () => {
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
   const [selectedStartTime, setSelectedStartTime] = useState<string | null>(null);
   const [selectedEndTime, setSelectedEndTime] = useState<string | null>(null);
+  const [requiredWeeklySlots, setRequiredWeeklySlots] = useState<number>(1); // New state
+  const [priorityWeight, setPriorityWeight] = useState<number>(5); // New state
   const [loading, setLoading] = useState(false);
 
   const [subjects, setSubjects] = useState<Item[]>([]);
@@ -53,8 +55,8 @@ const CourseForm = () => {
   }, []);
 
   const handleAddCourse = async () => {
-    if (!courseName.trim() || !selectedSubject || !selectedTeacher || !selectedClassroom || !selectedDay || !selectedStartTime || !selectedEndTime) {
-      showError("All course fields are required.");
+    if (!courseName.trim() || !selectedSubject || !selectedTeacher || !selectedClassroom || !selectedDay || !selectedStartTime || !selectedEndTime || requiredWeeklySlots < 1 || priorityWeight < 1 || priorityWeight > 10) {
+      showError("All course fields are required and must be valid.");
       return;
     }
 
@@ -68,6 +70,8 @@ const CourseForm = () => {
         dayOfWeek: selectedDay,
         startTime: selectedStartTime,
         endTime: selectedEndTime,
+        requiredWeeklySlots, // New field
+        priorityWeight, // New field
         createdAt: new Date(),
       });
       showSuccess("Course added successfully!");
@@ -78,6 +82,8 @@ const CourseForm = () => {
       setSelectedDay(null);
       setSelectedStartTime(null);
       setSelectedEndTime(null);
+      setRequiredWeeklySlots(1); // Reset
+      setPriorityWeight(5); // Reset
     } catch (error) {
       console.error("Error adding course: ", error);
       showError("Failed to add course.");
@@ -196,6 +202,32 @@ const CourseForm = () => {
               ))}
             </SelectContent>
           </Select>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="grid gap-2">
+          <Label htmlFor="requiredWeeklySlots">Required Weekly Slots</Label>
+          <Input
+            id="requiredWeeklySlots"
+            type="number"
+            value={requiredWeeklySlots}
+            onChange={(e) => setRequiredWeeklySlots(parseInt(e.target.value) || 1)}
+            min="1"
+            disabled={loading}
+          />
+        </div>
+        <div className="grid gap-2">
+          <Label htmlFor="priorityWeight">Priority Weight (1-10)</Label>
+          <Input
+            id="priorityWeight"
+            type="number"
+            value={priorityWeight}
+            onChange={(e) => setPriorityWeight(parseInt(e.target.value) || 5)}
+            min="1"
+            max="10"
+            disabled={loading}
+          />
         </div>
       </div>
 

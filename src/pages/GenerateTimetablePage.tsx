@@ -69,6 +69,8 @@ const GenerateTimetablePage = () => {
             dayOfWeek: doc.data().dayOfWeek,
             startTime: doc.data().startTime,
             endTime: doc.data().endTime,
+            requiredWeeklySlots: doc.data().requiredWeeklySlots || 1, // Default to 1 if not set
+            priorityWeight: doc.data().priorityWeight || 5, // Default to 5 if not set
           }))
         );
         showSuccess("All data loaded successfully for timetable generation.");
@@ -254,6 +256,9 @@ const GenerateTimetablePage = () => {
                                 <p className="text-xs text-gray-600 dark:text-gray-400">
                                   {course.classroomName}
                                 </p>
+                                <p className="text-xs text-gray-600 dark:text-gray-400">
+                                  Slots: {course.requiredWeeklySlots}, Priority: {course.priorityWeight}
+                                </p>
                                 {conflicts.length > 0 && (
                                   <div className="mt-1 text-xs text-red-700 dark:text-red-300">
                                     <span className="font-medium">Conflicts:</span>
@@ -350,7 +355,7 @@ const GenerateTimetablePage = () => {
               <div>
                 <h3 className="font-semibold text-lg mb-2">Courses ({courses.length})</h3>
                 <ul className="list-disc list-inside text-sm text-gray-700 dark:text-gray-300">
-                  {courses.map((c) => <li key={c.id}>{c.name} (Day: {c.dayOfWeek}, Time: {c.startTime}-{c.endTime})</li>)}
+                  {courses.map((c) => <li key={c.id}>{c.name} (Day: {c.dayOfWeek}, Time: {c.startTime}-{c.endTime}, Slots: {c.requiredWeeklySlots}, Priority: {c.priorityWeight})</li>)}
                 </ul>
               </div>
             </>

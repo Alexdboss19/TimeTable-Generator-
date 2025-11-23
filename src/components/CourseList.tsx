@@ -20,6 +20,8 @@ interface Course {
   dayOfWeek: string;
   startTime: string;
   endTime: string;
+  requiredWeeklySlots: number; // New field
+  priorityWeight: number; // New field
   createdAt: Date;
 }
 
@@ -147,6 +149,9 @@ const CourseList = () => {
                   </p>
                   <p className="text-xs text-gray-500 dark:text-gray-500">
                     {course.dayOfWeek}, {course.startTime} - {course.endTime}
+                  </p>
+                  <p className="text-xs text-gray-500 dark:text-gray-500">
+                    Slots: {course.requiredWeeklySlots}, Priority: {course.priorityWeight}
                   </p>
                 </div>
                 <div className="flex space-x-2">

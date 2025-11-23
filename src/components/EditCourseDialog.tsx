@@ -26,6 +26,8 @@ interface Course {
   dayOfWeek: string;
   startTime: string;
   endTime: string;
+  requiredWeeklySlots: number; // New field
+  priorityWeight: number; // New field
 }
 
 interface Item {
@@ -53,6 +55,8 @@ const EditCourseDialog = ({ isOpen, onClose, course }: EditCourseDialogProps) =>
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
   const [selectedStartTime, setSelectedStartTime] = useState<string | null>(null);
   const [selectedEndTime, setSelectedEndTime] = useState<string | null>(null);
+  const [editedRequiredWeeklySlots, setEditedRequiredWeeklySlots] = useState<number>(1); // New state
+  const [editedPriorityWeight, setEditedPriorityWeight] = useState<number>(5); // New state
   const [loading, setLoading] = useState(false);
 
   const [subjects, setSubjects] = useState<Item[]>([]);
@@ -68,6 +72,8 @@ const EditCourseDialog = ({ isOpen, onClose, course }: EditCourseDialogProps) =>
       setSelectedDay(course.dayOfWeek);
       setSelectedStartTime(course.startTime);
       setSelectedEndTime(course.endTime);
+      setEditedRequiredWeeklySlots(course.requiredWeeklySlots); // Set initial value
+      setEditedPriorityWeight(course.priorityWeight); // Set initial value
     }
   }, [course]);
 
@@ -91,8 +97,8 @@ const EditCourseDialog = ({ isOpen, onClose, course }: EditCourseDialogProps) =>
 
   const handleSave = async () => {
     if (!course) return;
-    if (!editedName.trim() || !selectedSubject || !selectedTeacher || !selectedClassroom || !selectedDay || !selectedStartTime || !selectedEndTime) {
-      showError("All course fields are required.");
+    if (!editedName.trim() || !selectedSubject || !selectedTeacher || !selectedClassroom || !selectedDay || !selectedStartTime || !selectedEndTime || editedRequiredWeeklySlots < 1 || editedPriorityWeight < 1 || editedPriorityWeight > 10) {
+      showError("All course fields are required and must be valid.");
       return;
     }
 
@@ -107,6 +113,8 @@ const EditCourseDialog = ({ isOpen, onClose, course }: EditCourseDialogProps) =>
         dayOfWeek: selectedDay,
         startTime: selectedStartTime,
         endTime: selectedEndTime,
+        requiredWeeklySlots: editedRequiredWeeklySlots, // Update field
+        priorityWeight: editedPriorityWeight, // Update field
       });
       showSuccess("Course updated successfully!");
       onClose();
@@ -235,6 +243,32 @@ const EditCourseDialog = ({ isOpen, onClose, course }: EditCourseDialogProps) =>
                   ))}
                 </SelectContent>
               </Select>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid gap-2">
+              <Label htmlFor="requiredWeeklySlots">Required Weekly Slots</Label>
+              <Input
+                id="requiredWeeklySlots"
+                type="number"
+                value={editedRequiredWeeklySlots}
+                onChange={(e) => setEditedRequiredWeeklySlots(parseInt(e.target.value) || 1)}
+                min="1"
+                disabled={loading}
+              />
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="priorityWeight">Priority Weight (1-10)</Label>
+              <Input
+                id="priorityWeight"
+                type="number"
+                value={editedPriorityWeight}
+                onChange={(e) => setEditedPriorityWeight(parseInt(e.target.value) || 5)}
+                min="1"
+                max="10"
+                disabled={loading}
+              />
             </div>
           </div>
         </div>

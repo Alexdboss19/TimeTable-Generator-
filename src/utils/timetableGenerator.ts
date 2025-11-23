@@ -16,6 +16,8 @@ export interface Course {
   dayOfWeek: string;
   startTime: string;
   endTime: string;
+  requiredWeeklySlots: number; // New field
+  priorityWeight: number; // New field
 }
 
 export interface ScheduledCourse extends Course {
