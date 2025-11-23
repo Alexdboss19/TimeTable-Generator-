@@ -9,17 +9,12 @@ import { db } from "@/lib/firebase";
 import { collection, addDoc } from "firebase/firestore";
 import { showSuccess, showError } from "@/utils/toast";
 import { useStaticData } from "@/hooks/use-static-data"; // Import the new hook
+import { daysOfWeek, timeSlots } from "@/lib/constants"; // Import from constants
 
 interface Item {
   id: string;
   name: string;
 }
-
-const daysOfWeek = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
-const timeSlots = Array.from({ length: 10 }, (_, i) => {
-  const hour = 8 + i; // Starting from 8 AM
-  return `${hour.toString().padStart(2, '0')}:00`;
-});
 
 const CourseForm = () => {
   const { staticData, loadingStaticData } = useStaticData(); // Use the new hook

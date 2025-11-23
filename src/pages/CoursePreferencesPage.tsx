@@ -11,17 +11,12 @@ import { showError, showSuccess } from "@/utils/toast";
 import { useAuth } from "@/components/AuthContext";
 import { Course } from "@/utils/timetableGenerator"; // Re-using Course interface
 import { useStaticData } from "@/hooks/use-static-data"; // Import the new hook
+import { daysOfWeek, timeSlots } from "@/lib/constants"; // Import from constants
 
 interface PreferredSlot {
   day: string;
   time: string;
 }
-
-const daysOfWeek = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
-const timeSlots = Array.from({ length: 10 }, (_, i) => {
-  const hour = 8 + i; // Starting from 8 AM
-  return `${hour.toString().padStart(2, '0')}:00`;
-});
 
 const CoursePreferencesPage = () => {
   const { user, role, enrolledCourses, coursePreferences, updateCoursePreferences, loading: authLoading } = useAuth();

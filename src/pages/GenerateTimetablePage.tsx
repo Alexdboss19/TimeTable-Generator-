@@ -9,15 +9,13 @@ import { showError, showSuccess } from "@/utils/toast";
 import { useAuth } from "@/components/AuthContext";
 import {
   generateTimetable,
-  daysOfWeek,
-  timeSlots,
   GeneratedTimetableResult,
   TimetableCell,
   Course,
   UserCoursePreferences,
   TimetableConfig,
 } from "@/utils/timetableGenerator";
-import { ensureStaticDataExists } from "@/utils/firestoreUtils"; // Import new utils
+import { daysOfWeek, timeSlots } from "@/lib/constants"; // Import from constants
 import { useStaticData } from "@/hooks/use-static-data"; // Import the new hook
 
 // Define interfaces for data types (already defined in timetableGenerator.ts, but keeping for clarity if needed elsewhere)

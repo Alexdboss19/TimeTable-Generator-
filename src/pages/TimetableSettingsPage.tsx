@@ -11,12 +11,7 @@ import { showError } from "@/utils/toast";
 import { PlusCircle, MinusCircle } from "lucide-react";
 import { useStaticData } from "@/hooks/use-static-data"; // Import the new hook
 import { TimetableConfig } from "@/utils/timetableGenerator"; // Import interface
-
-const daysOfWeek = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
-const timeSlots = Array.from({ length: 10 }, (_, i) => {
-  const hour = 8 + i; // Starting from 8 AM
-  return `${hour.toString().padStart(2, '0')}:00`;
-});
+import { daysOfWeek, timeSlots } from "@/lib/constants"; // Import from constants
 
 const TimetableSettingsPage = () => {
   const { staticData, loadingStaticData } = useStaticData(); // Use the new hook

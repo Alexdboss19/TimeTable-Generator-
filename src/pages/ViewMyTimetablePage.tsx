@@ -8,12 +8,11 @@ import { showError } from "@/utils/toast";
 import { useAuth } from "@/components/AuthContext";
 import { useStaticData } from "@/hooks/use-static-data";
 import {
-  daysOfWeek,
-  timeSlots,
   GeneratedTimetableResult,
   TimetableCell,
   ScheduledCourse, // Import ScheduledCourse
 } from "@/utils/timetableGenerator";
+import { daysOfWeek, timeSlots } from "@/lib/constants"; // Import from constants
 
 const ViewMyTimetablePage = () => {
   const { enrolledCourses, loading: authLoading } = useAuth();

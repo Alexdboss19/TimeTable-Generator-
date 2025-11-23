@@ -17,6 +17,7 @@ import { doc, updateDoc, collection, onSnapshot, query, orderBy } from "firebase
 import { db } from "@/lib/firebase";
 import { showError, showSuccess } from "@/utils/toast";
 import { useStaticData } from "@/hooks/use-static-data"; // Import the new hook
+import { daysOfWeek, timeSlots } from "@/lib/constants"; // Import from constants
 
 interface Course {
   id: string;
@@ -41,12 +42,6 @@ interface EditCourseDialogProps {
   onClose: () => void;
   course: Course | null;
 }
-
-const daysOfWeek = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
-const timeSlots = Array.from({ length: 10 }, (_, i) => {
-  const hour = 8 + i; // Starting from 8 AM
-  return `${hour.toString().padStart(2, '0')}:00`;
-});
 
 const EditCourseDialog = ({ isOpen, onClose, course }: EditCourseDialogProps) => {
   const { staticData, loadingStaticData } = useStaticData(); // Use the new hook

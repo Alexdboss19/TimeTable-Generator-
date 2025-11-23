@@ -1,5 +1,6 @@
 import { collection, getDocs } from "firebase/firestore";
 import { db } from "@/lib/firebase";
+import { daysOfWeek, timeSlots } from "@/lib/constants"; // Import from constants
 
 // Define interfaces for data types
 interface Item {
@@ -68,12 +69,6 @@ export interface GeneratedTimetableResult {
   conflictDetails: string[];
   preferenceViolations: string[];
 }
-
-const daysOfWeek = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
-const timeSlots = Array.from({ length: 10 }, (_, i) => {
-  const hour = 8 + i; // Starting from 8 AM
-  return `${hour.toString().padStart(2, '0')}:00`;
-});
 
 // Helper to get all 1-hour slots a course occupies
 const getOccupiedSlots = (startTime: string, endTime: string, allTimeSlots: string[]): string[] => {
