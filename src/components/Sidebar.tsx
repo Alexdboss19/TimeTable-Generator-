@@ -1,7 +1,7 @@
 // src/components/Sidebar.tsx
 import React from "react";
 import { Link } from "react-router-dom";
-import { Home, Users, Book, CalendarDays, Settings, LogOut } from "lucide-react";
+import { Home, Users, Book, CalendarDays, Settings, LogOut, UserCog } from "lucide-react"; // Import UserCog icon
 import { cn } from "@/lib/utils";
 import { useAuth } from "./AuthContext";
 import { Button } from "@/components/ui/button";
@@ -38,6 +38,12 @@ const Sidebar = ({ className }: SidebarProps) => {
       icon: Book,
       path: "/view-my-timetable",
       roles: ["user"], // Only user can view their timetable
+    },
+    {
+      name: "User Management", // New item
+      icon: UserCog, // New icon
+      path: "/manage-users",
+      roles: ["admin"], // Only admin can manage users
     },
     {
       name: "Settings",
