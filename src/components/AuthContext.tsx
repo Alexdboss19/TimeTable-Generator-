@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useState, ReactNode } from "react";
-import { User, signInWithPopup, signOut } from "firebase/auth";
+import { User, signInWithPopup, signOut, createUserWithEmailAndPassword, signInWithEmailAndPassword } from "firebase/auth";
 import { doc, getDoc, setDoc, updateDoc, arrayUnion, arrayRemove } from "firebase/firestore";
 import { auth, db, googleProvider } from "@/lib/firebase";
 import { showSuccess, showError } from "@/utils/toast";
@@ -17,13 +17,15 @@ interface AuthContextType {
   loading: boolean;
   signInWithGoogle: () => Promise<void>;
   logout: () => Promise<void>;
+  signUpWithEmail: (email: string, password: string) => Promise<void>; // New
+  signInWithEmail: (email: string, password: string) => Promise<void>; // New
   toggleEnrollment: (courseId: string) => Promise<void>;
   updateCoursePreferences: (courseId: string, preferences: PreferredSlot[]) => Promise<void>; // New function
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-export const AuthProvider = ({ children }: { children: ReactNode }) => {
+export const AuthProvider = ({ children }: { ReactNode }) => {
   const [user, setUser] = useState<User | null>(null);
   const [role, setRole] = useState<"admin" | "user" | null>(null);
   const [enrolledCourses, setEnrolledCourses] = useState<string[]>([]);
@@ -45,7 +47,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         } else {
           await setDoc(userDocRef, {
             email: currentUser.email,
-            name: currentUser.displayName,
+            name: currentUser.displayName || currentUser.email, // Use email if display name is null
             role: "user",
             enrolledCourses: [],
             coursePreferences: {}, // Initialize course preferences for new users
@@ -70,10 +72,39 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     try {
       setLoading(true);
       await signInWithPopup(auth, googleProvider);
-      showSuccess("Successfully logged in!");
+      showSuccess("Successfully logged in with Google!");
     } catch (error: any) {
       showError(`Login failed: ${error.message}`);
       console.error("Google Sign-In Error:", error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const signUpWithEmail = async (email: string, password: string) => {
+    setLoading(true);
+    try {
+      const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+      // User document will be created in onAuthStateChanged listener
+      showSuccess("Account created successfully! You are now logged in.");
+    } catch (error: any) {
+      showError(`Sign up failed: ${error.message}`);
+      console.error("Email Sign-Up Error:", error);
+      throw error; // Re-throw to allow form to handle specific errors
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const signInWithEmail = async (email: string, password: string) => {
+    setLoading(true);
+    try {
+      await signInWithEmailAndPassword(auth, email, password);
+      showSuccess("Successfully logged in with email!");
+    } catch (error: any) {
+      showError(`Login failed: ${error.message}`);
+      console.error("Email Sign-In Error:", error);
+      throw error; // Re-throw to allow form to handle specific errors
     } finally {
       setLoading(false);
     }
@@ -150,7 +181,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   };
 
   return (
-    <AuthContext.Provider value={{ user, role, enrolledCourses, coursePreferences, loading, signInWithGoogle, logout, toggleEnrollment, updateCoursePreferences }}>
+    <AuthContext.Provider value={{ user, role, enrolledCourses, coursePreferences, loading, signInWithGoogle, logout, signUpWithEmail, signInWithEmail, toggleEnrollment, updateCoursePreferences }}>
       {children}
     </AuthContext.Provider>
   );

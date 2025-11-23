@@ -1,10 +1,103 @@
 // src/pages/Index.tsx
+import React, { useEffect, useState } from "react";
 import { MadeWithDyad } from "@/components/made-with-dyad";
 import { useAuth } from "@/components/AuthContext";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { db } from "@/lib/firebase";
+import { collection, onSnapshot, query, orderBy, limit } from "firebase/firestore";
+import { showError, showSuccess } from "@/utils/toast";
+import {
+  GeneratedTimetableResult,
+  ScheduledCourse,
+} from "@/utils/timetableGenerator";
+import { daysOfWeek, timeSlots } from "@/lib/constants";
+import { toast } from "sonner"; // Using sonner for toasts
 
 const Index = () => {
-  const { user, role } = useAuth();
+  const { user, role, enrolledCourses, loading: authLoading } = useAuth();
+  const [todayClasses, setTodayClasses] = useState<ScheduledCourse[]>([]);
+  const [loadingTimetable, setLoadingTimetable] = useState(true);
+
+  useEffect(() => {
+    if (role !== "user" || authLoading) {
+      setLoadingTimetable(false);
+      return;
+    }
+
+    const fetchLatestTimetable = () => {
+      setLoadingTimetable(true);
+      const q = query(collection(db, "generatedTimetables"), orderBy("generatedAt", "desc"), limit(1));
+      const unsubscribe = onSnapshot(q, (snapshot) => {
+        if (!snapshot.empty) {
+          const latestTimetable = snapshot.docs[0].data() as GeneratedTimetableResult;
+          processTimetableForToday(latestTimetable);
+        } else {
+          setTodayClasses([]);
+          showError("No timetable has been generated yet. Please ask an administrator to generate one.");
+        }
+        setLoadingTimetable(false);
+      }, (error) => {
+        console.error("Error fetching latest timetable: ", error);
+        showError("Failed to load the latest timetable.");
+        setLoadingTimetable(false);
+      });
+      return () => unsubscribe();
+    };
+
+    fetchLatestTimetable();
+  }, [role, enrolledCourses, authLoading]);
+
+  const processTimetableForToday = (latestTimetable: GeneratedTimetableResult) => {
+    const today = new Date();
+    const currentDayIndex = today.getDay(); // 0 for Sunday, 1 for Monday, etc.
+    const currentDayName = daysOfWeek[currentDayIndex - 1]; // Adjust for 0-indexed array and Sunday start
+
+    if (!currentDayName || !latestTimetable.grid[currentDayName]) {
+      setTodayClasses([]);
+      return;
+    }
+
+    const classesForToday: ScheduledCourse[] = [];
+    const currentTime = today.getHours() * 60 + today.getMinutes(); // Current time in minutes
+
+    Object.entries(latestTimetable.grid[currentDayName]).forEach(([timeSlot, cell]) => {
+      if (cell.course && enrolledCourses.includes(cell.course.id)) {
+        classesForToday.push(cell.course);
+      }
+    });
+
+    // Sort classes by scheduled time
+    classesForToday.sort((a, b) => {
+      const [aHour, aMinute] = a.scheduledTime.split(':').map(Number);
+      const [bHour, bMinute] = b.scheduledTime.split(':').map(Number);
+      return (aHour * 60 + aMinute) - (bHour * 60 + bMinute);
+    });
+
+    setTodayClasses(classesForToday);
+
+    // Find and show next upcoming class as a toast
+    const nextClass = classesForToday.find(course => {
+      const [classHour, classMinute] = course.scheduledTime.split(':').map(Number);
+      const classTimeInMinutes = classHour * 60 + classMinute;
+      return classTimeInMinutes > currentTime;
+    });
+
+    if (nextClass) {
+      toast.info(`Your next class: ${nextClass.name} with ${nextClass.teacherName} at ${nextClass.scheduledTime} in ${nextClass.classroomName}`);
+    } else if (classesForToday.length > 0) {
+      toast.info("You have no more classes scheduled for today.");
+    } else {
+      toast.info("No classes scheduled for you today.");
+    }
+  };
+
+  if (authLoading) {
+    return (
+      <div className="flex min-h-[calc(100vh-64px)] flex-col items-center justify-center bg-gray-50 p-4 dark:bg-gray-950">
+        <p className="text-lg text-gray-700 dark:text-gray-300">Loading user data...</p>
+      </div>
+    );
+  }
 
   return (
     <div className="flex min-h-[calc(100vh-64px)] flex-col items-center justify-center bg-gray-50 p-4 dark:bg-gray-950">
@@ -38,14 +131,37 @@ const Index = () => {
             </>
           )}
           {role === "user" && (
-            <Card>
-              <CardHeader>
-                <CardTitle>View My Timetable</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="text-gray-600 dark:text-gray-400">See your personalized weekly schedule.</p>
-              </CardContent>
-            </Card>
+            <>
+              <Card>
+                <CardHeader>
+                  <CardTitle>View My Timetable</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <p className="text-gray-600 dark:text-gray-400">See your personalized weekly schedule.</p>
+                </CardContent>
+              </Card>
+              <Card>
+                <CardHeader>
+                  <CardTitle>My Classes Today</CardTitle>
+                  <CardDescription>Your schedule for {daysOfWeek[new Date().getDay() - 1] || "today"}</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  {loadingTimetable ? (
+                    <p className="text-gray-500 dark:text-gray-400">Loading today's classes...</p>
+                  ) : todayClasses.length > 0 ? (
+                    <ul className="space-y-2 text-left">
+                      {todayClasses.map((course) => (
+                        <li key={course.id} className="text-gray-700 dark:text-gray-300">
+                          <span className="font-semibold">{course.scheduledTime}</span>: {course.name} ({course.teacherName} in {course.classroomName})
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="text-gray-500 dark:text-gray-400">No classes scheduled for you today.</p>
+                  )}
+                </CardContent>
+              </Card>
+            </>
           )}
           <Card>
             <CardHeader>

@@ -12,6 +12,8 @@ import { useAuth } from "@/components/AuthContext";
 import { Course } from "@/utils/timetableGenerator"; // Re-using Course interface
 import { useStaticData } from "@/hooks/use-static-data"; // Import the new hook
 import { daysOfWeek, timeSlots } from "@/lib/constants"; // Import from constants
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"; // Import Alert components
+import { AlertCircle } from "lucide-react"; // Import AlertCircle icon
 
 interface PreferredSlot {
   day: string;
@@ -24,7 +26,7 @@ const CoursePreferencesPage = () => {
 
   const [allCourses, setAllCourses] = useState<Course[]>([]);
   const [loadingCourses, setLoadingCourses] = useState(true);
-  const [savingPreferences, setSavingPreferences] = useState<string | null>(null); // Track saving state per course
+  const [validationErrors, setValidationErrors] = useState<string[]>([]);
 
   useEffect(() => {
     if (role !== "user") {
@@ -48,6 +50,51 @@ const CoursePreferencesPage = () => {
     return () => unsubscribeCourses();
   }, [role]);
 
+  useEffect(() => {
+    validatePreferences();
+  }, [coursePreferences, enrolledCourses, allCourses]);
+
+  const validatePreferences = () => {
+    const errors: string[] = [];
+    const enrolledCourseDetails = allCourses.filter(course => enrolledCourses.includes(course.id));
+    const selectedSlotsMap: { [day: string]: { [time: string]: string[] } } = {}; // To detect self-conflicts
+
+    enrolledCourseDetails.forEach(course => {
+      const currentPrefs = coursePreferences[course.id] || [];
+      
+      // 1. Check required number of slots
+      if (currentPrefs.length !== course.requiredWeeklySlots) {
+        errors.push(
+          `Course "${course.name}": You must select exactly ${course.requiredWeeklySlots} preferred slots. Currently selected: ${currentPrefs.length}.`
+        );
+      }
+
+      // 2. Check for self-conflicts
+      currentPrefs.forEach(slot => {
+        if (!selectedSlotsMap[slot.day]) {
+          selectedSlotsMap[slot.day] = {};
+        }
+        if (!selectedSlotsMap[slot.day][slot.time]) {
+          selectedSlotsMap[slot.day][slot.time] = [];
+        }
+        selectedSlotsMap[slot.day][slot.time].push(course.name);
+      });
+    });
+
+    // After populating selectedSlotsMap, check for conflicts
+    Object.values(selectedSlotsMap).forEach(daySlots => {
+      Object.values(daySlots).forEach(coursesInSlot => {
+        if (coursesInSlot.length > 1) {
+          errors.push(
+            `Conflict: You have selected "${coursesInSlot.join(" and ")}" for the same time slot.`
+          );
+        }
+      });
+    });
+
+    setValidationErrors(errors);
+  };
+
   const handleSlotToggle = (courseId: string, day: string, time: string) => {
     const currentPrefs = coursePreferences[courseId] || [];
     const slot: PreferredSlot = { day, time };
@@ -64,7 +111,6 @@ const CoursePreferencesPage = () => {
       newPrefs = [...currentPrefs, slot];
     }
     
-    // Optimistically update UI
     updateCoursePreferences(courseId, newPrefs);
   };
 
@@ -96,6 +142,20 @@ const CoursePreferencesPage = () => {
       <p className="mb-8 text-lg text-gray-700 dark:text-gray-300">
         Select your preferred time slots for each of your enrolled courses.
       </p>
+
+      {validationErrors.length > 0 && (
+        <Alert variant="destructive" className="mb-6">
+          <AlertCircle className="h-4 w-4" />
+          <AlertTitle>Please resolve the following issues:</AlertTitle>
+          <AlertDescription>
+            <ul className="list-disc list-inside">
+              {validationErrors.map((error, index) => (
+                <li key={index}>{error}</li>
+              ))}
+            </ul>
+          </AlertDescription>
+        </Alert>
+      )}
 
       {enrolledCourseDetails.length === 0 ? (
         <Card>
@@ -132,7 +192,6 @@ const CoursePreferencesPage = () => {
                                 id={`${course.id}-${day}-${time}`}
                                 checked={isSelected}
                                 onCheckedChange={() => handleSlotToggle(course.id, day, time)}
-                                disabled={savingPreferences === course.id}
                               />
                               <Label htmlFor={`${course.id}-${day}-${time}`} className="text-sm font-normal">
                                 {time}
