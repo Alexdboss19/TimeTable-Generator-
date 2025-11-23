@@ -5,6 +5,7 @@ import { db } from "@/lib/firebase";
 import { collection, onSnapshot, query, orderBy } from "firebase/firestore";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { showError } from "@/utils/toast";
+import { useAuth } from "@/components/AuthContext"; // Import useAuth
 
 interface Course {
   id: string;
@@ -29,7 +30,8 @@ const timeSlots = Array.from({ length: 10 }, (_, i) => {
 });
 
 const ViewMyTimetablePage = () => {
-  const [courses, setCourses] = useState<Course[]>([]);
+  const { enrolledCourses } = useAuth(); // Get enrolledCourses from AuthContext
+  const [allCourses, setAllCourses] = useState<Course[]>([]); // Renamed to allCourses
   const [subjectsMap, setSubjectsMap] = useState<ItemMap>({});
   const [teachersMap, setTeachersMap] = useState<ItemMap>({});
   const [classroomsMap, setClassroomsMap] = useState<ItemMap>({});
@@ -40,7 +42,7 @@ const ViewMyTimetablePage = () => {
         id: doc.id,
         ...doc.data(),
       })) as Course[];
-      setCourses(coursesData);
+      setAllCourses(coursesData); // Set all courses
     }, (error) => {
       console.error("Error fetching courses: ", error);
       showError("Failed to load courses for timetable.");
@@ -72,8 +74,11 @@ const ViewMyTimetablePage = () => {
     };
   }, []);
 
+  // Filter courses based on user's enrollment
+  const coursesToDisplay = allCourses.filter(course => enrolledCourses.includes(course.id));
+
   const getCourseAtTime = (day: string, time: string) => {
-    return courses.find(
+    return coursesToDisplay.find(
       (course) => course.dayOfWeek === day && course.startTime === time
     );
   };
@@ -82,7 +87,7 @@ const ViewMyTimetablePage = () => {
     <div className="p-4">
       <h2 className="mb-6 text-3xl font-bold text-gray-900 dark:text-gray-100">My Timetable</h2>
       <p className="mb-8 text-lg text-gray-700 dark:text-gray-300">
-        Here's a general overview of all scheduled courses. (This will be personalized later!)
+        Here's your personalized weekly schedule based on your enrolled courses.
       </p>
 
       <Card className="overflow-x-auto">

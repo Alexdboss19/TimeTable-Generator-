@@ -5,8 +5,9 @@ import { db } from "@/lib/firebase";
 import { collection, onSnapshot, query, orderBy, deleteDoc, doc } from "firebase/firestore";
 import { CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Trash2 } from "lucide-react";
+import { Trash2, Plus, Minus } from "lucide-react"; // Import Plus and Minus icons
 import { showError, showSuccess } from "@/utils/toast";
+import { useAuth } from "./AuthContext"; // Import useAuth
 
 interface Course {
   id: string;
@@ -25,11 +26,13 @@ interface ItemMap {
 }
 
 const CourseList = () => {
+  const { role, enrolledCourses, toggleEnrollment } = useAuth(); // Get role, enrolledCourses, and toggleEnrollment from AuthContext
   const [courses, setCourses] = useState<Course[]>([]);
   const [subjectsMap, setSubjectsMap] = useState<ItemMap>({});
   const [teachersMap, setTeachersMap] = useState<ItemMap>({});
   const [classroomsMap, setClassroomsMap] = useState<ItemMap>({});
   const [loadingDelete, setLoadingDelete] = useState<string | null>(null);
+  const [loadingEnroll, setLoadingEnroll] = useState<string | null>(null); // State for enrollment loading
 
   useEffect(() => {
     const unsubscribeCourses = onSnapshot(query(collection(db, "courses"), orderBy("createdAt", "desc")), (snapshot) => {
@@ -82,40 +85,69 @@ const CourseList = () => {
     }
   };
 
+  const handleToggleEnrollment = async (courseId: string) => {
+    setLoadingEnroll(courseId);
+    await toggleEnrollment(courseId);
+    setLoadingEnroll(null);
+  };
+
   return (
     <CardContent className="mt-4 rounded-md border p-4">
       {courses.length === 0 ? (
         <p className="text-sm text-gray-500 dark:text-gray-400">No courses added yet.</p>
       ) : (
         <ul className="space-y-2">
-          {courses.map((course) => (
-            <li
-              key={course.id}
-              className="flex flex-col sm:flex-row items-start sm:items-center justify-between rounded-md bg-gray-50 p-3 dark:bg-gray-800"
-            >
-              <div className="flex-1 text-gray-800 dark:text-gray-200 mb-2 sm:mb-0">
-                <p className="font-semibold">{course.name}</p>
-                <p className="text-sm text-gray-600 dark:text-gray-400">
-                  {subjectsMap[course.subjectId] || "Unknown Subject"} by {teachersMap[course.teacherId] || "Unknown Teacher"} in {classroomsMap[course.classroomId] || "Unknown Classroom"}
-                </p>
-                <p className="text-xs text-gray-500 dark:text-gray-500">
-                  {course.dayOfWeek}, {course.startTime} - {course.endTime}
-                </p>
-              </div>
-              <Button
-                variant="destructive"
-                size="icon"
-                onClick={() => handleDeleteCourse(course.id)}
-                disabled={loadingDelete === course.id}
+          {courses.map((course) => {
+            const isEnrolled = enrolledCourses.includes(course.id);
+            return (
+              <li
+                key={course.id}
+                className="flex flex-col sm:flex-row items-start sm:items-center justify-between rounded-md bg-gray-50 p-3 dark:bg-gray-800"
               >
-                {loadingDelete === course.id ? (
-                  <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
-                ) : (
-                  <Trash2 className="h-4 w-4" />
-                )}
-              </Button>
-            </li>
-          ))}
+                <div className="flex-1 text-gray-800 dark:text-gray-200 mb-2 sm:mb-0">
+                  <p className="font-semibold">{course.name}</p>
+                  <p className="text-sm text-gray-600 dark:text-gray-400">
+                    {subjectsMap[course.subjectId] || "Unknown Subject"} by {teachersMap[course.teacherId] || "Unknown Teacher"} in {classroomsMap[course.classroomId] || "Unknown Classroom"}
+                  </p>
+                  <p className="text-xs text-gray-500 dark:text-gray-500">
+                    {course.dayOfWeek}, {course.startTime} - {course.endTime}
+                  </p>
+                </div>
+                <div className="flex space-x-2">
+                  {role === "user" && (
+                    <Button
+                      variant={isEnrolled ? "secondary" : "default"}
+                      size="icon"
+                      onClick={() => handleToggleEnrollment(course.id)}
+                      disabled={loadingEnroll === course.id}
+                    >
+                      {loadingEnroll === course.id ? (
+                        <span className="h-4 w-4 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+                      ) : isEnrolled ? (
+                        <Minus className="h-4 w-4" />
+                      ) : (
+                        <Plus className="h-4 w-4" />
+                      )}
+                    </Button>
+                  )}
+                  {role === "admin" && (
+                    <Button
+                      variant="destructive"
+                      size="icon"
+                      onClick={() => handleDeleteCourse(course.id)}
+                      disabled={loadingDelete === course.id}
+                    >
+                      {loadingDelete === course.id ? (
+                        <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                      ) : (
+                        <Trash2 className="h-4 w-4" />
+                      )}
+                    </Button>
+                  )}
+                </div>
+              </li>
+            );
+          })}
         </ul>
       )}
     </CardContent>
