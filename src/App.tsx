@@ -12,7 +12,8 @@ import { AuthProvider } from "./components/AuthContext";
 import ProtectedRoute from "./components/ProtectedRoute";
 import Layout from "./components/Layout";
 import ManageDataPage from "./pages/ManageDataPage";
-import GenerateTimetablePage from "./pages/GenerateTimetablePage"; // Import the new page
+import GenerateTimetablePage from "./pages/GenerateTimetablePage";
+import ViewMyTimetablePage from "./pages/ViewMyTimetablePage"; // Import the new page
 
 const queryClient = new QueryClient();
 
@@ -50,7 +51,7 @@ const App = () => (
               element={
                 <ProtectedRoute allowedRoles={["admin"]}>
                   <Layout>
-                    <GenerateTimetablePage /> {/* Render the new GenerateTimetablePage */}
+                    <GenerateTimetablePage />
                   </Layout>
                 </ProtectedRoute>
               }
@@ -60,11 +61,7 @@ const App = () => (
               element={
                 <ProtectedRoute allowedRoles={["user"]}>
                   <Layout>
-                    {/* Placeholder for View My Timetable Page */}
-                    <div className="p-4">
-                      <h2 className="text-3xl font-bold">My Timetable</h2>
-                      <p className="text-gray-600">This page will show the user's personalized timetable.</p>
-                    </div>
+                    <ViewMyTimetablePage /> {/* Render the new ViewMyTimetablePage */}
                   </Layout>
                 </ProtectedRoute>
               }
