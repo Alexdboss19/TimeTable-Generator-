@@ -13,7 +13,8 @@ import ProtectedRoute from "./components/ProtectedRoute";
 import Layout from "./components/Layout";
 import ManageDataPage from "./pages/ManageDataPage";
 import GenerateTimetablePage from "./pages/GenerateTimetablePage";
-import ViewMyTimetablePage from "./pages/ViewMyTimetablePage"; // Import the new page
+import ViewMyTimetablePage from "./pages/ViewMyTimetablePage";
+import SettingsPage from "./pages/SettingsPage"; // Import the new SettingsPage
 
 const queryClient = new QueryClient();
 
@@ -61,7 +62,7 @@ const App = () => (
               element={
                 <ProtectedRoute allowedRoles={["user"]}>
                   <Layout>
-                    <ViewMyTimetablePage /> {/* Render the new ViewMyTimetablePage */}
+                    <ViewMyTimetablePage />
                   </Layout>
                 </ProtectedRoute>
               }
@@ -71,11 +72,7 @@ const App = () => (
               element={
                 <ProtectedRoute allowedRoles={["admin", "user"]}>
                   <Layout>
-                    {/* Placeholder for Settings Page */}
-                    <div className="p-4">
-                      <h2 className="text-3xl font-bold">Settings</h2>
-                      <p className="text-gray-600">User and application settings will go here.</p>
-                    </div>
+                    <SettingsPage /> {/* Render the new SettingsPage */}
                   </Layout>
                 </ProtectedRoute>
               }
