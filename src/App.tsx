@@ -15,7 +15,8 @@ import ManageDataPage from "./pages/ManageDataPage";
 import GenerateTimetablePage from "./pages/GenerateTimetablePage";
 import ViewMyTimetablePage from "./pages/ViewMyTimetablePage";
 import SettingsPage from "./pages/SettingsPage";
-import UserManagementPage from "./pages/UserManagementPage"; // Import the new UserManagementPage
+import UserManagementPage from "./pages/UserManagementPage";
+import TimetableSettingsPage from "./pages/TimetableSettingsPage"; // Import the new TimetableSettingsPage
 
 const queryClient = new QueryClient();
 
@@ -83,7 +84,17 @@ const App = () => (
               element={
                 <ProtectedRoute allowedRoles={["admin"]}>
                   <Layout>
-                    <UserManagementPage /> {/* Render the new UserManagementPage */}
+                    <UserManagementPage />
+                  </Layout>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/timetable-settings"
+              element={
+                <ProtectedRoute allowedRoles={["admin"]}>
+                  <Layout>
+                    <TimetableSettingsPage /> {/* New route for Timetable Settings */}
                   </Layout>
                 </ProtectedRoute>
               }
