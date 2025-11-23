@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { showError, showSuccess } from "@/utils/toast";
 import { useAuth } from "@/components/AuthContext";
 import { Course } from "@/utils/timetableGenerator"; // Re-using Course interface
+import { useStaticData } from "@/hooks/use-static-data"; // Import the new hook
 
 interface PreferredSlot {
   day: string;
@@ -24,6 +25,8 @@ const timeSlots = Array.from({ length: 10 }, (_, i) => {
 
 const CoursePreferencesPage = () => {
   const { user, role, enrolledCourses, coursePreferences, updateCoursePreferences, loading: authLoading } = useAuth();
+  const { staticData, loadingStaticData } = useStaticData(); // Use the new hook
+
   const [allCourses, setAllCourses] = useState<Course[]>([]);
   const [loadingCourses, setLoadingCourses] = useState(true);
   const [savingPreferences, setSavingPreferences] = useState<string | null>(null); // Track saving state per course
@@ -74,7 +77,7 @@ const CoursePreferencesPage = () => {
     return allCourses.filter(course => enrolledCourses.includes(course.id));
   };
 
-  if (authLoading || loadingCourses) {
+  if (authLoading || loadingCourses || loadingStaticData) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gray-100 dark:bg-gray-900">
         <p className="text-lg text-gray-700 dark:text-gray-300">Loading course preferences...</p>

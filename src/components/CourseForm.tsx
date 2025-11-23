@@ -1,13 +1,14 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { db } from "@/lib/firebase";
-import { collection, addDoc, onSnapshot, query, orderBy } from "firebase/firestore";
+import { collection, addDoc } from "firebase/firestore";
 import { showSuccess, showError } from "@/utils/toast";
+import { useStaticData } from "@/hooks/use-static-data"; // Import the new hook
 
 interface Item {
   id: string;
@@ -21,6 +22,8 @@ const timeSlots = Array.from({ length: 10 }, (_, i) => {
 });
 
 const CourseForm = () => {
+  const { staticData, loadingStaticData } = useStaticData(); // Use the new hook
+
   const [courseName, setCourseName] = useState("");
   const [selectedSubject, setSelectedSubject] = useState<string | null>(null);
   const [selectedTeacher, setSelectedTeacher] = useState<string | null>(null);
@@ -28,31 +31,13 @@ const CourseForm = () => {
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
   const [selectedStartTime, setSelectedStartTime] = useState<string | null>(null);
   const [selectedEndTime, setSelectedEndTime] = useState<string | null>(null);
-  const [requiredWeeklySlots, setRequiredWeeklySlots] = useState<number>(1); // New state
-  const [priorityWeight, setPriorityWeight] = useState<number>(5); // New state
+  const [requiredWeeklySlots, setRequiredWeeklySlots] = useState<number>(1);
+  const [priorityWeight, setPriorityWeight] = useState<number>(5);
   const [loading, setLoading] = useState(false);
 
-  const [subjects, setSubjects] = useState<Item[]>([]);
-  const [teachers, setTeachers] = useState<Item[]>([]);
-  const [classrooms, setClassrooms] = useState<Item[]>([]);
-
-  useEffect(() => {
-    const unsubscribeSubjects = onSnapshot(query(collection(db, "subjects"), orderBy("name")), (snapshot) => {
-      setSubjects(snapshot.docs.map((doc) => ({ id: doc.id, name: doc.data().name })));
-    });
-    const unsubscribeTeachers = onSnapshot(query(collection(db, "teachers"), orderBy("name")), (snapshot) => {
-      setTeachers(snapshot.docs.map((doc) => ({ id: doc.id, name: doc.data().name })));
-    });
-    const unsubscribeClassrooms = onSnapshot(query(collection(db, "classrooms"), orderBy("name")), (snapshot) => {
-      setClassrooms(snapshot.docs.map((doc) => ({ id: doc.id, name: doc.data().name })));
-    });
-
-    return () => {
-      unsubscribeSubjects();
-      unsubscribeTeachers();
-      unsubscribeClassrooms();
-    };
-  }, []);
+  const subjects = staticData?.subjects || [];
+  const teachers = staticData?.teachers || [];
+  const classrooms = staticData?.classrooms || [];
 
   const handleAddCourse = async () => {
     if (!courseName.trim() || !selectedSubject || !selectedTeacher || !selectedClassroom || !selectedDay || !selectedStartTime || !selectedEndTime || requiredWeeklySlots < 1 || priorityWeight < 1 || priorityWeight > 10) {
@@ -70,8 +55,8 @@ const CourseForm = () => {
         dayOfWeek: selectedDay,
         startTime: selectedStartTime,
         endTime: selectedEndTime,
-        requiredWeeklySlots, // New field
-        priorityWeight, // New field
+        requiredWeeklySlots,
+        priorityWeight,
         createdAt: new Date(),
       });
       showSuccess("Course added successfully!");
@@ -82,8 +67,8 @@ const CourseForm = () => {
       setSelectedDay(null);
       setSelectedStartTime(null);
       setSelectedEndTime(null);
-      setRequiredWeeklySlots(1); // Reset
-      setPriorityWeight(5); // Reset
+      setRequiredWeeklySlots(1);
+      setPriorityWeight(5);
     } catch (error) {
       console.error("Error adding course: ", error);
       showError("Failed to add course.");
@@ -91,6 +76,14 @@ const CourseForm = () => {
       setLoading(false);
     }
   };
+
+  if (loadingStaticData) {
+    return (
+      <div className="grid gap-4 p-4 text-center text-gray-500 dark:text-gray-400">
+        Loading data for course form...
+      </div>
+    );
+  }
 
   return (
     <div className="grid gap-4">

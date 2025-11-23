@@ -4,9 +4,8 @@ import React, { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { db } from "@/lib/firebase";
-import { collection, addDoc } from "firebase/firestore";
-import { showSuccess, showError } from "@/utils/toast";
+import { addItemToStaticData } from "@/utils/firestoreUtils"; // Import from new utils
+import { showError } from "@/utils/toast";
 
 const TeacherForm = () => {
   const [teacherName, setTeacherName] = useState("");
@@ -20,15 +19,10 @@ const TeacherForm = () => {
 
     setLoading(true);
     try {
-      await addDoc(collection(db, "teachers"), {
-        name: teacherName.trim(),
-        createdAt: new Date(),
-      });
-      showSuccess("Teacher added successfully!");
+      await addItemToStaticData("teachers", { name: teacherName.trim() });
       setTeacherName("");
     } catch (error) {
-      console.error("Error adding teacher: ", error);
-      showError("Failed to add teacher.");
+      // Error handled by firestoreUtils
     } finally {
       setLoading(false);
     }

@@ -12,13 +12,13 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { doc, updateDoc } from "firebase/firestore";
-import { db } from "@/lib/firebase";
-import { showError, showSuccess } from "@/utils/toast";
+import { updateItemInStaticData } from "@/utils/firestoreUtils"; // Import from new utils
+import { showError } from "@/utils/toast";
 
 interface Classroom {
   id: string;
   name: string;
+  createdAt: Date; // Added createdAt to match Item interface
 }
 
 interface EditClassroomDialogProps {
@@ -46,15 +46,10 @@ const EditClassroomDialog = ({ isOpen, onClose, classroom }: EditClassroomDialog
 
     setLoading(true);
     try {
-      const classroomRef = doc(db, "classrooms", classroom.id);
-      await updateDoc(classroomRef, {
-        name: editedName.trim(),
-      });
-      showSuccess("Classroom updated successfully!");
+      await updateItemInStaticData("classrooms", { ...classroom, name: editedName.trim() });
       onClose();
     } catch (error) {
-      console.error("Error updating classroom: ", error);
-      showError("Failed to update classroom.");
+      // Error handled by firestoreUtils
     } finally {
       setLoading(false);
     }

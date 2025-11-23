@@ -1,13 +1,12 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { db } from "@/lib/firebase";
-import { collection, onSnapshot, query, orderBy, deleteDoc, doc } from "firebase/firestore";
 import { CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input"; // Import Input component
+import { Input } from "@/components/ui/input";
 import { Trash2, Pencil } from "lucide-react";
-import { showError, showSuccess } from "@/utils/toast";
+import { deleteItemFromStaticData } from "@/utils/firestoreUtils"; // Import from new utils
+import { useStaticData } from "@/hooks/use-static-data"; // Import the new hook
 import EditTeacherDialog from "./EditTeacherDialog";
 
 interface Teacher {
@@ -17,46 +16,29 @@ interface Teacher {
 }
 
 const TeacherList = () => {
-  const [allTeachers, setAllTeachers] = useState<Teacher[]>([]); // Store all teachers
-  const [filteredTeachers, setFilteredTeachers] = useState<Teacher[]>([]); // Store filtered teachers
-  const [searchTerm, setSearchTerm] = useState(""); // State for search input
+  const { staticData, loadingStaticData } = useStaticData(); // Use the new hook
+  const [filteredTeachers, setFilteredTeachers] = useState<Teacher[]>([]);
+  const [searchTerm, setSearchTerm] = useState("");
   const [loadingDelete, setLoadingDelete] = useState<string | null>(null);
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const [selectedTeacher, setSelectedTeacher] = useState<Teacher | null>(null);
 
   useEffect(() => {
-    const q = query(collection(db, "teachers"), orderBy("createdAt", "desc"));
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-      const teachersData = snapshot.docs.map((doc) => ({
-        id: doc.id,
-        ...doc.data(),
-      })) as Teacher[];
-      setAllTeachers(teachersData);
-    }, (error) => {
-      console.error("Error fetching teachers: ", error);
-      showError("Failed to load teachers.");
-    });
-
-    return () => unsubscribe();
-  }, []);
-
-  // Effect to filter teachers whenever allTeachers or searchTerm changes
-  useEffect(() => {
-    const lowercasedSearchTerm = searchTerm.toLowerCase();
-    const filtered = allTeachers.filter(teacher =>
-      teacher.name.toLowerCase().includes(lowercasedSearchTerm)
-    );
-    setFilteredTeachers(filtered);
-  }, [allTeachers, searchTerm]);
+    if (staticData?.teachers) {
+      const lowercasedSearchTerm = searchTerm.toLowerCase();
+      const filtered = staticData.teachers.filter(teacher =>
+        teacher.name.toLowerCase().includes(lowercasedSearchTerm)
+      );
+      setFilteredTeachers(filtered);
+    }
+  }, [staticData?.teachers, searchTerm]);
 
   const handleDeleteTeacher = async (id: string) => {
     setLoadingDelete(id);
     try {
-      await deleteDoc(doc(db, "teachers", id));
-      showSuccess("Teacher deleted successfully!");
+      await deleteItemFromStaticData("teachers", id);
     } catch (error) {
-      console.error("Error deleting teacher: ", error);
-      showError("Failed to delete teacher.");
+      // Error handled by firestoreUtils
     } finally {
       setLoadingDelete(null);
     }
@@ -71,6 +53,14 @@ const TeacherList = () => {
     setIsEditDialogOpen(false);
     setSelectedTeacher(null);
   };
+
+  if (loadingStaticData) {
+    return (
+      <CardContent className="mt-4 rounded-md border p-4 text-center text-gray-500 dark:text-gray-400">
+        Loading teachers...
+      </CardContent>
+    );
+  }
 
   return (
     <CardContent className="mt-4 rounded-md border p-4">

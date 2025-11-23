@@ -5,10 +5,11 @@ import { db } from "@/lib/firebase";
 import { collection, onSnapshot, query, orderBy, deleteDoc, doc } from "firebase/firestore";
 import { CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input"; // Import Input component
+import { Input } from "@/components/ui/input";
 import { Trash2, Pencil, Plus, Minus } from "lucide-react";
 import { showError, showSuccess } from "@/utils/toast";
 import { useAuth } from "./AuthContext";
+import { useStaticData } from "@/hooks/use-static-data"; // Import the new hook
 import EditCourseDialog from "./EditCourseDialog";
 
 interface Course {
@@ -20,8 +21,8 @@ interface Course {
   dayOfWeek: string;
   startTime: string;
   endTime: string;
-  requiredWeeklySlots: number; // New field
-  priorityWeight: number; // New field
+  requiredWeeklySlots: number;
+  priorityWeight: number;
   createdAt: Date;
 }
 
@@ -31,16 +32,22 @@ interface ItemMap {
 
 const CourseList = () => {
   const { role, enrolledCourses, toggleEnrollment } = useAuth();
-  const [allCourses, setAllCourses] = useState<Course[]>([]); // Store all courses
-  const [filteredCourses, setFilteredCourses] = useState<Course[]>([]); // Store filtered courses
-  const [searchTerm, setSearchTerm] = useState(""); // State for search input
-  const [subjectsMap, setSubjectsMap] = useState<ItemMap>({});
-  const [teachersMap, setTeachersMap] = useState<ItemMap>({});
-  const [classroomsMap, setClassroomsMap] = useState<ItemMap>({});
+  const { staticData, loadingStaticData } = useStaticData(); // Use the new hook
+
+  const [allCourses, setAllCourses] = useState<Course[]>([]);
+  const [filteredCourses, setFilteredCourses] = useState<Course[]>([]);
+  const [searchTerm, setSearchTerm] = useState("");
   const [loadingDelete, setLoadingDelete] = useState<string | null>(null);
   const [loadingEnroll, setLoadingEnroll] = useState<string | null>(null);
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const [selectedCourse, setSelectedCourse] = useState<Course | null>(null);
+
+  const subjectsMap: ItemMap = {};
+  staticData?.subjects.forEach((item) => (subjectsMap[item.id] = item.name));
+  const teachersMap: ItemMap = {};
+  staticData?.teachers.forEach((item) => (teachersMap[item.id] = item.name));
+  const classroomsMap: ItemMap = {};
+  staticData?.classrooms.forEach((item) => (classroomsMap[item.id] = item.name));
 
   useEffect(() => {
     const unsubscribeCourses = onSnapshot(query(collection(db, "courses"), orderBy("createdAt", "desc")), (snapshot) => {
@@ -54,33 +61,11 @@ const CourseList = () => {
       showError("Failed to load courses.");
     });
 
-    const unsubscribeSubjects = onSnapshot(collection(db, "subjects"), (snapshot) => {
-      const map: ItemMap = {};
-      snapshot.docs.forEach((doc) => (map[doc.id] = doc.data().name));
-      setSubjectsMap(map);
-    });
-
-    const unsubscribeTeachers = onSnapshot(collection(db, "teachers"), (snapshot) => {
-      const map: ItemMap = {};
-      snapshot.docs.forEach((doc) => (map[doc.id] = doc.data().name));
-      setTeachersMap(map);
-    });
-
-    const unsubscribeClassrooms = onSnapshot(collection(db, "classrooms"), (snapshot) => {
-      const map: ItemMap = {};
-      snapshot.docs.forEach((doc) => (map[doc.id] = doc.data().name));
-      setClassroomsMap(map);
-    });
-
     return () => {
       unsubscribeCourses();
-      unsubscribeSubjects();
-      unsubscribeTeachers();
-      unsubscribeClassrooms();
     };
   }, []);
 
-  // Effect to filter courses whenever allCourses or searchTerm changes
   useEffect(() => {
     const lowercasedSearchTerm = searchTerm.toLowerCase();
     const filtered = allCourses.filter(course =>
@@ -120,6 +105,14 @@ const CourseList = () => {
     await toggleEnrollment(courseId);
     setLoadingEnroll(null);
   };
+
+  if (loadingStaticData) {
+    return (
+      <CardContent className="mt-4 rounded-md border p-4 text-center text-gray-500 dark:text-gray-400">
+        Loading course data...
+      </CardContent>
+    );
+  }
 
   return (
     <CardContent className="mt-4 rounded-md border p-4">

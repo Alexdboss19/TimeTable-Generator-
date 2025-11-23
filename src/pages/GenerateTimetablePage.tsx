@@ -4,7 +4,7 @@ import React, { useEffect, useState } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { db } from "@/lib/firebase";
-import { collection, getDocs, addDoc, onSnapshot, query, orderBy, doc, getDoc } from "firebase/firestore";
+import { collection, getDocs, addDoc, onSnapshot, query, orderBy } from "firebase/firestore";
 import { showError, showSuccess } from "@/utils/toast";
 import { useAuth } from "@/components/AuthContext";
 import {
@@ -15,8 +15,10 @@ import {
   TimetableCell,
   Course,
   UserCoursePreferences,
-  TimetableConfig, // Import new interface
+  TimetableConfig,
 } from "@/utils/timetableGenerator";
+import { ensureStaticDataExists } from "@/utils/firestoreUtils"; // Import new utils
+import { useStaticData } from "@/hooks/use-static-data"; // Import the new hook
 
 // Define interfaces for data types (already defined in timetableGenerator.ts, but keeping for clarity if needed elsewhere)
 interface Item {
@@ -36,13 +38,11 @@ interface SavedTimetable extends GeneratedTimetableResult {
 
 const GenerateTimetablePage = () => {
   const { user } = useAuth();
-  const [teachers, setTeachers] = useState<Item[]>([]);
-  const [classrooms, setClassrooms] = useState<Item[]>([]);
-  const [subjects, setSubjects] = useState<Item[]>([]);
+  const { staticData, loadingStaticData } = useStaticData(); // Use the new hook
+
   const [courses, setCourses] = useState<Course[]>([]);
   const [allUsersPreferences, setAllUsersPreferences] = useState<UserCoursePreferences>({});
-  const [timetableConfig, setTimetableConfig] = useState<TimetableConfig | null>(null); // New state for timetable config
-  const [loadingData, setLoadingData] = useState(true);
+  const [loadingOtherData, setLoadingOtherData] = useState(true); // Separate loading state for courses and users
   const [generating, setGenerating] = useState(false);
   const [generatedTimetable, setGeneratedTimetable] = useState<GeneratedTimetableResult | null>(null);
   const [savedTimetables, setSavedTimetables] = useState<SavedTimetable[]>([]);
@@ -51,20 +51,13 @@ const GenerateTimetablePage = () => {
 
   useEffect(() => {
     const fetchData = async () => {
-      setLoadingData(true);
+      setLoadingOtherData(true);
       try {
-        const [teachersSnap, classroomsSnap, subjectsSnap, coursesSnap, usersSnap, configSnap] = await Promise.all([
-          getDocs(collection(db, "teachers")),
-          getDocs(collection(db, "classrooms")),
-          getDocs(collection(db, "subjects")),
-          getDocs(collection(db, "courses")),
-          getDocs(collection(db, "users")),
-          getDoc(doc(db, "config", "timetable")), // Fetch timetable config
+        const [coursesSnap, usersSnap] = await Promise.all([
+          getDocs(collection(db, "courses")), // 1 API call
+          getDocs(collection(db, "users")), // 2 API call
         ]);
 
-        setTeachers(teachersSnap.docs.map((doc) => ({ id: doc.id, name: doc.data().name })));
-        setClassrooms(classroomsSnap.docs.map((doc) => ({ id: doc.id, name: doc.data().name })));
-        setSubjects(subjectsSnap.docs.map((doc) => ({ id: doc.id, name: doc.data().name })));
         setCourses(
           coursesSnap.docs.map((doc) => ({
             id: doc.id,
@@ -72,9 +65,9 @@ const GenerateTimetablePage = () => {
             subjectId: doc.data().subjectId,
             teacherId: doc.data().teacherId,
             classroomId: doc.data().classroomId,
-            dayOfWeek: doc.data().dayOfWeek, // These are now initial suggestions
-            startTime: doc.data().startTime, // These are now initial suggestions
-            endTime: doc.data().endTime, // These are now initial suggestions
+            dayOfWeek: doc.data().dayOfWeek,
+            startTime: doc.data().startTime,
+            endTime: doc.data().endTime,
             requiredWeeklySlots: doc.data().requiredWeeklySlots || 1,
             priorityWeight: doc.data().priorityWeight || 5,
           }))
@@ -89,23 +82,12 @@ const GenerateTimetablePage = () => {
         });
         setAllUsersPreferences(preferences);
 
-        if (configSnap.exists()) {
-          setTimetableConfig(configSnap.data() as TimetableConfig);
-        } else {
-          // Set a default config if none exists
-          setTimetableConfig({
-            numberOfDailySlots: 8,
-            slotDurationMinutes: 45,
-            nonTeachingSlots: [],
-          });
-        }
-
-        showSuccess("All data loaded successfully for timetable generation.");
+        showSuccess("Courses and user preferences loaded successfully.");
       } catch (error) {
-        console.error("Error fetching data for timetable generation: ", error);
-        showError("Failed to load all necessary data.");
+        console.error("Error fetching courses and user preferences: ", error);
+        showError("Failed to load courses and user preferences.");
       } finally {
-        setLoadingData(false);
+        setLoadingOtherData(false);
       }
     };
 
@@ -130,7 +112,7 @@ const GenerateTimetablePage = () => {
   }, []);
 
   const handleGenerateTimetable = async () => {
-    if (!timetableConfig) {
+    if (!staticData || !staticData.timetableConfig) {
       showError("Timetable configuration not loaded. Cannot generate timetable.");
       return;
     }
@@ -140,7 +122,14 @@ const GenerateTimetablePage = () => {
     setSelectedSavedTimetable(null);
     try {
       showSuccess("Timetable generation initiated.");
-      const result = await generateTimetable(teachers, classrooms, subjects, courses, allUsersPreferences, timetableConfig);
+      const result = await generateTimetable(
+        staticData.teachers,
+        staticData.classrooms,
+        staticData.subjects,
+        courses,
+        allUsersPreferences,
+        staticData.timetableConfig
+      );
       setGeneratedTimetable(result);
 
       if (result.conflictsFound || result.preferenceViolations.length > 0) {
@@ -184,6 +173,7 @@ const GenerateTimetablePage = () => {
   };
 
   const displayTimetable = selectedSavedTimetable || generatedTimetable;
+  const loadingData = loadingStaticData || loadingOtherData;
 
   return (
     <div className="p-4">
@@ -198,7 +188,7 @@ const GenerateTimetablePage = () => {
           <CardDescription>Initiate the process to create a new timetable.</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col items-center gap-4">
-          <Button onClick={handleGenerateTimetable} className="w-full max-w-xs" disabled={loadingData || generating || !timetableConfig}>
+          <Button onClick={handleGenerateTimetable} className="w-full max-w-xs" disabled={loadingData || generating || !staticData?.timetableConfig}>
             {generating ? "Generating..." : "Generate Timetable"}
           </Button>
           {generatedTimetable && (
@@ -381,21 +371,21 @@ const GenerateTimetablePage = () => {
           ) : (
             <>
               <div>
-                <h3 className="font-semibold text-lg mb-2">Teachers ({teachers.length})</h3>
+                <h3 className="font-semibold text-lg mb-2">Teachers ({staticData?.teachers.length || 0})</h3>
                 <ul className="list-disc list-inside text-sm text-gray-700 dark:text-gray-300">
-                  {teachers.map((t) => <li key={t.id}>{t.name}</li>)}
+                  {staticData?.teachers.map((t) => <li key={t.id}>{t.name}</li>)}
                 </ul>
               </div>
               <div>
-                <h3 className="font-semibold text-lg mb-2">Classrooms ({classrooms.length})</h3>
+                <h3 className="font-semibold text-lg mb-2">Classrooms ({staticData?.classrooms.length || 0})</h3>
                 <ul className="list-disc list-inside text-sm text-gray-700 dark:text-gray-300">
-                  {classrooms.map((c) => <li key={c.id}>{c.name}</li>)}
+                  {staticData?.classrooms.map((c) => <li key={c.id}>{c.name}</li>)}
                 </ul>
               </div>
               <div>
-                <h3 className="font-semibold text-lg mb-2">Subjects ({subjects.length})</h3>
+                <h3 className="font-semibold text-lg mb-2">Subjects ({staticData?.subjects.length || 0})</h3>
                 <ul className="list-disc list-inside text-sm text-gray-700 dark:text-gray-300">
-                  {subjects.map((s) => <li key={s.id}>{s.name}</li>)}
+                  {staticData?.subjects.map((s) => <li key={s.id}>{s.name}</li>)}
                 </ul>
               </div>
               <div>
@@ -414,12 +404,12 @@ const GenerateTimetablePage = () => {
               </div>
               <div>
                 <h3 className="font-semibold text-lg mb-2">Timetable Configuration</h3>
-                {timetableConfig ? (
+                {staticData?.timetableConfig ? (
                   <ul className="list-disc list-inside text-sm text-gray-700 dark:text-gray-300">
-                    <li>Daily Slots: {timetableConfig.numberOfDailySlots}</li>
-                    <li>Slot Duration: {timetableConfig.slotDurationMinutes} minutes</li>
-                    <li>Non-Teaching Slots: {timetableConfig.nonTeachingSlots.length}</li>
-                    {timetableConfig.nonTeachingSlots.map((nts, index) => (
+                    <li>Daily Slots: {staticData.timetableConfig.numberOfDailySlots}</li>
+                    <li>Slot Duration: {staticData.timetableConfig.slotDurationMinutes} minutes</li>
+                    <li>Non-Teaching Slots: {staticData.timetableConfig.nonTeachingSlots.length}</li>
+                    {staticData.timetableConfig.nonTeachingSlots.map((nts, index) => (
                       <li key={index} className="ml-4">- {nts.label} ({nts.day}, {nts.startTime}-{nts.endTime})</li>
                     ))}
                   </ul>

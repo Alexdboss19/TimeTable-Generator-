@@ -4,9 +4,8 @@ import React, { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { db } from "@/lib/firebase";
-import { collection, addDoc } from "firebase/firestore";
-import { showSuccess, showError } from "@/utils/toast";
+import { addItemToStaticData } from "@/utils/firestoreUtils"; // Import from new utils
+import { showError } from "@/utils/toast";
 
 const SubjectForm = () => {
   const [subjectName, setSubjectName] = useState("");
@@ -20,15 +19,10 @@ const SubjectForm = () => {
 
     setLoading(true);
     try {
-      await addDoc(collection(db, "subjects"), {
-        name: subjectName.trim(),
-        createdAt: new Date(),
-      });
-      showSuccess("Subject added successfully!");
+      await addItemToStaticData("subjects", { name: subjectName.trim() });
       setSubjectName("");
     } catch (error) {
-      console.error("Error adding subject: ", error);
-      showError("Failed to add subject.");
+      // Error handled by firestoreUtils
     } finally {
       setLoading(false);
     }

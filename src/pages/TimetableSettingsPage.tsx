@@ -5,22 +5,12 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"; // Added this import
-import { db } from "@/lib/firebase";
-import { doc, getDoc, setDoc } from "firebase/firestore";
-import { showError, showSuccess } from "@/utils/toast";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { updateTimetableConfig } from "@/utils/firestoreUtils"; // Import from new utils
+import { showError } from "@/utils/toast";
 import { PlusCircle, MinusCircle } from "lucide-react";
-
-interface TimetableConfig {
-  numberOfDailySlots: number;
-  slotDurationMinutes: number;
-  nonTeachingSlots: {
-    day: string;
-    startTime: string;
-    endTime: string;
-    label: string;
-  }[];
-}
+import { useStaticData } from "@/hooks/use-static-data"; // Import the new hook
+import { TimetableConfig } from "@/utils/timetableGenerator"; // Import interface
 
 const daysOfWeek = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
 const timeSlots = Array.from({ length: 10 }, (_, i) => {
@@ -29,53 +19,31 @@ const timeSlots = Array.from({ length: 10 }, (_, i) => {
 });
 
 const TimetableSettingsPage = () => {
+  const { staticData, loadingStaticData } = useStaticData(); // Use the new hook
+
   const [numberOfDailySlots, setNumberOfDailySlots] = useState(8);
   const [slotDurationMinutes, setSlotDurationMinutes] = useState(45);
   const [nonTeachingSlots, setNonTeachingSlots] = useState<TimetableConfig["nonTeachingSlots"]>([]);
-  const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    const fetchConfig = async () => {
-      setLoading(true);
-      try {
-        const configRef = doc(db, "config", "timetable");
-        const configSnap = await getDoc(configRef);
-        if (configSnap.exists()) {
-          const data = configSnap.data() as TimetableConfig;
-          setNumberOfDailySlots(data.numberOfDailySlots);
-          setSlotDurationMinutes(data.slotDurationMinutes);
-          setNonTeachingSlots(data.nonTeachingSlots || []);
-        } else {
-          // Set default values if no config exists
-          setNumberOfDailySlots(8);
-          setSlotDurationMinutes(45);
-          setNonTeachingSlots([]);
-        }
-        showSuccess("Timetable settings loaded.");
-      } catch (error) {
-        console.error("Error fetching timetable config: ", error);
-        showError("Failed to load timetable settings.");
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchConfig();
-  }, []);
+    if (staticData?.timetableConfig) {
+      setNumberOfDailySlots(staticData.timetableConfig.numberOfDailySlots);
+      setSlotDurationMinutes(staticData.timetableConfig.slotDurationMinutes);
+      setNonTeachingSlots(staticData.timetableConfig.nonTeachingSlots || []);
+    }
+  }, [staticData?.timetableConfig]);
 
   const handleSaveConfig = async () => {
     setSaving(true);
     try {
-      const configRef = doc(db, "config", "timetable");
-      await setDoc(configRef, {
+      await updateTimetableConfig({
         numberOfDailySlots,
         slotDurationMinutes,
         nonTeachingSlots,
       });
-      showSuccess("Timetable settings saved successfully!");
     } catch (error) {
-      console.error("Error saving timetable config: ", error);
-      showError("Failed to save timetable settings.");
+      // Error handled by firestoreUtils
     } finally {
       setSaving(false);
     }
@@ -89,18 +57,13 @@ const TimetableSettingsPage = () => {
     setNonTeachingSlots(nonTeachingSlots.filter((_, i) => i !== index));
   };
 
-  const updateNonTeachingSlot = (index: number, field: keyof TimetableConfig["nonTeachingSlots"][0], value: string | number) => {
+  const updateNonTeachingSlot = (index: number, field: keyof TimetableConfig["nonTeachingSlots"][0], value: string) => {
     const updatedSlots = [...nonTeachingSlots];
-    // Ensure value is string for day, startTime, endTime, label
-    if (typeof value === 'number') {
-      updatedSlots[index][field] = String(value) as any; // Type assertion for simplicity, assuming number inputs are converted to string
-    } else {
-      updatedSlots[index][field] = value as any;
-    }
+    updatedSlots[index][field] = value;
     setNonTeachingSlots(updatedSlots);
   };
 
-  if (loading) {
+  if (loadingStaticData) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gray-100 dark:bg-gray-900">
         <p className="text-lg text-gray-700 dark:text-gray-300">Loading timetable settings...</p>

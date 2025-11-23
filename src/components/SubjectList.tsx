@@ -1,13 +1,12 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { db } from "@/lib/firebase";
-import { collection, onSnapshot, query, orderBy, deleteDoc, doc } from "firebase/firestore";
 import { CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input"; // Import Input component
+import { Input } from "@/components/ui/input";
 import { Trash2, Pencil } from "lucide-react";
-import { showError, showSuccess } from "@/utils/toast";
+import { deleteItemFromStaticData } from "@/utils/firestoreUtils"; // Import from new utils
+import { useStaticData } from "@/hooks/use-static-data"; // Import the new hook
 import EditSubjectDialog from "./EditSubjectDialog";
 
 interface Subject {
@@ -17,46 +16,29 @@ interface Subject {
 }
 
 const SubjectList = () => {
-  const [allSubjects, setAllSubjects] = useState<Subject[]>([]); // Store all subjects
-  const [filteredSubjects, setFilteredSubjects] = useState<Subject[]>([]); // Store filtered subjects
-  const [searchTerm, setSearchTerm] = useState(""); // State for search input
+  const { staticData, loadingStaticData } = useStaticData(); // Use the new hook
+  const [filteredSubjects, setFilteredSubjects] = useState<Subject[]>([]);
+  const [searchTerm, setSearchTerm] = useState("");
   const [loadingDelete, setLoadingDelete] = useState<string | null>(null);
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const [selectedSubject, setSelectedSubject] = useState<Subject | null>(null);
 
   useEffect(() => {
-    const q = query(collection(db, "subjects"), orderBy("createdAt", "desc"));
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-      const subjectsData = snapshot.docs.map((doc) => ({
-        id: doc.id,
-        ...doc.data(),
-      })) as Subject[];
-      setAllSubjects(subjectsData);
-    }, (error) => {
-      console.error("Error fetching subjects: ", error);
-      showError("Failed to load subjects.");
-    });
-
-    return () => unsubscribe();
-  }, []);
-
-  // Effect to filter subjects whenever allSubjects or searchTerm changes
-  useEffect(() => {
-    const lowercasedSearchTerm = searchTerm.toLowerCase();
-    const filtered = allSubjects.filter(subject =>
-      subject.name.toLowerCase().includes(lowercasedSearchTerm)
-    );
-    setFilteredSubjects(filtered);
-  }, [allSubjects, searchTerm]);
+    if (staticData?.subjects) {
+      const lowercasedSearchTerm = searchTerm.toLowerCase();
+      const filtered = staticData.subjects.filter(subject =>
+        subject.name.toLowerCase().includes(lowercasedSearchTerm)
+      );
+      setFilteredSubjects(filtered);
+    }
+  }, [staticData?.subjects, searchTerm]);
 
   const handleDeleteSubject = async (id: string) => {
     setLoadingDelete(id);
     try {
-      await deleteDoc(doc(db, "subjects", id));
-      showSuccess("Subject deleted successfully!");
+      await deleteItemFromStaticData("subjects", id);
     } catch (error) {
-      console.error("Error deleting subject: ", error);
-      showError("Failed to delete subject.");
+      // Error handled by firestoreUtils
     } finally {
       setLoadingDelete(null);
     }
@@ -71,6 +53,14 @@ const SubjectList = () => {
     setIsEditDialogOpen(false);
     setSelectedSubject(null);
   };
+
+  if (loadingStaticData) {
+    return (
+      <CardContent className="mt-4 rounded-md border p-4 text-center text-gray-500 dark:text-gray-400">
+        Loading subjects...
+      </CardContent>
+    );
+  }
 
   return (
     <CardContent className="mt-4 rounded-md border p-4">

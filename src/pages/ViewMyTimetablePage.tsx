@@ -5,7 +5,8 @@ import { db } from "@/lib/firebase";
 import { collection, onSnapshot, query, orderBy } from "firebase/firestore";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { showError } from "@/utils/toast";
-import { useAuth } from "@/components/AuthContext"; // Import useAuth
+import { useAuth } from "@/components/AuthContext";
+import { useStaticData } from "@/hooks/use-static-data"; // Import the new hook
 
 interface Course {
   id: string;
@@ -30,11 +31,18 @@ const timeSlots = Array.from({ length: 10 }, (_, i) => {
 });
 
 const ViewMyTimetablePage = () => {
-  const { enrolledCourses } = useAuth(); // Get enrolledCourses from AuthContext
-  const [allCourses, setAllCourses] = useState<Course[]>([]); // Renamed to allCourses
-  const [subjectsMap, setSubjectsMap] = useState<ItemMap>({});
-  const [teachersMap, setTeachersMap] = useState<ItemMap>({});
-  const [classroomsMap, setClassroomsMap] = useState<ItemMap>({});
+  const { enrolledCourses } = useAuth();
+  const { staticData, loadingStaticData } = useStaticData(); // Use the new hook
+
+  const [allCourses, setAllCourses] = useState<Course[]>([]);
+  const [loadingCourses, setLoadingCourses] = useState(true);
+
+  const subjectsMap: ItemMap = {};
+  staticData?.subjects.forEach((item) => (subjectsMap[item.id] = item.name));
+  const teachersMap: ItemMap = {};
+  staticData?.teachers.forEach((item) => (teachersMap[item.id] = item.name));
+  const classroomsMap: ItemMap = {};
+  staticData?.classrooms.forEach((item) => (classroomsMap[item.id] = item.name));
 
   useEffect(() => {
     const unsubscribeCourses = onSnapshot(query(collection(db, "courses"), orderBy("startTime")), (snapshot) => {
@@ -42,39 +50,19 @@ const ViewMyTimetablePage = () => {
         id: doc.id,
         ...doc.data(),
       })) as Course[];
-      setAllCourses(coursesData); // Set all courses
+      setAllCourses(coursesData);
+      setLoadingCourses(false);
     }, (error) => {
       console.error("Error fetching courses: ", error);
       showError("Failed to load courses for timetable.");
-    });
-
-    const unsubscribeSubjects = onSnapshot(collection(db, "subjects"), (snapshot) => {
-      const map: ItemMap = {};
-      snapshot.docs.forEach((doc) => (map[doc.id] = doc.data().name));
-      setSubjectsMap(map);
-    });
-
-    const unsubscribeTeachers = onSnapshot(collection(db, "teachers"), (snapshot) => {
-      const map: ItemMap = {};
-      snapshot.docs.forEach((doc) => (map[doc.id] = doc.data().name));
-      setTeachersMap(map);
-    });
-
-    const unsubscribeClassrooms = onSnapshot(collection(db, "classrooms"), (snapshot) => {
-      const map: ItemMap = {};
-      snapshot.docs.forEach((doc) => (map[doc.id] = doc.data().name));
-      setClassroomsMap(map);
+      setLoadingCourses(false);
     });
 
     return () => {
       unsubscribeCourses();
-      unsubscribeSubjects();
-      unsubscribeTeachers();
-      unsubscribeClassrooms();
     };
   }, []);
 
-  // Filter courses based on user's enrollment
   const coursesToDisplay = allCourses.filter(course => enrolledCourses.includes(course.id));
 
   const getCourseAtTime = (day: string, time: string) => {
@@ -82,6 +70,14 @@ const ViewMyTimetablePage = () => {
       (course) => course.dayOfWeek === day && course.startTime === time
     );
   };
+
+  if (loadingStaticData || loadingCourses) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gray-100 dark:bg-gray-900">
+        <p className="text-lg text-gray-700 dark:text-gray-300">Loading timetable...</p>
+      </div>
+    );
+  }
 
   return (
     <div className="p-4">

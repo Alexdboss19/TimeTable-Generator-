@@ -16,6 +16,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { doc, updateDoc, collection, onSnapshot, query, orderBy } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { showError, showSuccess } from "@/utils/toast";
+import { useStaticData } from "@/hooks/use-static-data"; // Import the new hook
 
 interface Course {
   id: string;
@@ -26,8 +27,8 @@ interface Course {
   dayOfWeek: string;
   startTime: string;
   endTime: string;
-  requiredWeeklySlots: number; // New field
-  priorityWeight: number; // New field
+  requiredWeeklySlots: number;
+  priorityWeight: number;
 }
 
 interface Item {
@@ -48,6 +49,8 @@ const timeSlots = Array.from({ length: 10 }, (_, i) => {
 });
 
 const EditCourseDialog = ({ isOpen, onClose, course }: EditCourseDialogProps) => {
+  const { staticData, loadingStaticData } = useStaticData(); // Use the new hook
+
   const [editedName, setEditedName] = useState("");
   const [selectedSubject, setSelectedSubject] = useState<string | null>(null);
   const [selectedTeacher, setSelectedTeacher] = useState<string | null>(null);
@@ -55,13 +58,13 @@ const EditCourseDialog = ({ isOpen, onClose, course }: EditCourseDialogProps) =>
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
   const [selectedStartTime, setSelectedStartTime] = useState<string | null>(null);
   const [selectedEndTime, setSelectedEndTime] = useState<string | null>(null);
-  const [editedRequiredWeeklySlots, setEditedRequiredWeeklySlots] = useState<number>(1); // New state
-  const [editedPriorityWeight, setEditedPriorityWeight] = useState<number>(5); // New state
+  const [editedRequiredWeeklySlots, setEditedRequiredWeeklySlots] = useState<number>(1);
+  const [editedPriorityWeight, setEditedPriorityWeight] = useState<number>(5);
   const [loading, setLoading] = useState(false);
 
-  const [subjects, setSubjects] = useState<Item[]>([]);
-  const [teachers, setTeachers] = useState<Item[]>([]);
-  const [classrooms, setClassrooms] = useState<Item[]>([]);
+  const subjects = staticData?.subjects || [];
+  const teachers = staticData?.teachers || [];
+  const classrooms = staticData?.classrooms || [];
 
   useEffect(() => {
     if (course) {
@@ -72,28 +75,10 @@ const EditCourseDialog = ({ isOpen, onClose, course }: EditCourseDialogProps) =>
       setSelectedDay(course.dayOfWeek);
       setSelectedStartTime(course.startTime);
       setSelectedEndTime(course.endTime);
-      setEditedRequiredWeeklySlots(course.requiredWeeklySlots); // Set initial value
-      setEditedPriorityWeight(course.priorityWeight); // Set initial value
+      setEditedRequiredWeeklySlots(course.requiredWeeklySlots);
+      setEditedPriorityWeight(course.priorityWeight);
     }
   }, [course]);
-
-  useEffect(() => {
-    const unsubscribeSubjects = onSnapshot(query(collection(db, "subjects"), orderBy("name")), (snapshot) => {
-      setSubjects(snapshot.docs.map((doc) => ({ id: doc.id, name: doc.data().name })));
-    });
-    const unsubscribeTeachers = onSnapshot(query(collection(db, "teachers"), orderBy("name")), (snapshot) => {
-      setTeachers(snapshot.docs.map((doc) => ({ id: doc.id, name: doc.data().name })));
-    });
-    const unsubscribeClassrooms = onSnapshot(query(collection(db, "classrooms"), orderBy("name")), (snapshot) => {
-      setClassrooms(snapshot.docs.map((doc) => ({ id: doc.id, name: doc.data().name })));
-    });
-
-    return () => {
-      unsubscribeSubjects();
-      unsubscribeTeachers();
-      unsubscribeClassrooms();
-    };
-  }, []);
 
   const handleSave = async () => {
     if (!course) return;
@@ -113,8 +98,8 @@ const EditCourseDialog = ({ isOpen, onClose, course }: EditCourseDialogProps) =>
         dayOfWeek: selectedDay,
         startTime: selectedStartTime,
         endTime: selectedEndTime,
-        requiredWeeklySlots: editedRequiredWeeklySlots, // Update field
-        priorityWeight: editedPriorityWeight, // Update field
+        requiredWeeklySlots: editedRequiredWeeklySlots,
+        priorityWeight: editedPriorityWeight,
       });
       showSuccess("Course updated successfully!");
       onClose();
@@ -125,6 +110,18 @@ const EditCourseDialog = ({ isOpen, onClose, course }: EditCourseDialogProps) =>
       setLoading(false);
     }
   };
+
+  if (loadingStaticData) {
+    return (
+      <Dialog open={isOpen} onOpenChange={onClose}>
+        <DialogContent className="sm:max-w-[600px]">
+          <div className="p-4 text-center text-gray-500 dark:text-gray-400">
+            Loading data for course edit form...
+          </div>
+        </DialogContent>
+      </Dialog>
+    );
+  }
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
