@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useState, ReactNode } from "react";
-import { User, signInWithPopup, signOut, createUserWithEmailAndPassword, signInWithEmailAndPassword, updatePassword, sendPasswordResetEmail } from "firebase/auth";
+import { User, signInWithPopup, signOut, createUserWithEmailAndPassword, signInWithEmailAndPassword, updatePassword, sendPasswordResetEmail, GoogleAuthProvider } from "firebase/auth";
 import { doc, getDoc, setDoc, updateDoc } from "firebase/firestore";
 import { auth, db, googleProvider } from "@/lib/firebase";
 import { showSuccess, showError } from "@/utils/toast";
@@ -91,11 +91,23 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const signInWithGoogle = async () => {
     try {
       setLoading(true);
-      await signInWithPopup(auth, googleProvider);
+      // Ensure we're using the correct provider
+      const provider = new GoogleAuthProvider();
+      await signInWithPopup(auth, provider);
       showSuccess("Successfully logged in with Google!");
     } catch (error: any) {
-      showError(`Login failed: ${error.message}`);
       console.error("Google Sign-In Error:", error);
+      // Handle specific error codes
+      if (error.code === 'auth/popup-blocked') {
+        showError("Popup blocked. Please allow popups for this site and try again.");
+      } else if (error.code === 'auth/cancelled-popup-request') {
+        // User cancelled the popup, no need to show error
+        return;
+      } else if (error.code === 'auth/operation-not-allowed') {
+        showError("Google Sign-In is not enabled. Please contact the administrator.");
+      } else {
+        showError(`Login failed: ${error.message || "Unknown error"}`);
+      }
     } finally {
       setLoading(false);
     }
@@ -104,26 +116,41 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const signUpWithEmail = async (email: string, password: string) => {
     setLoading(true);
     try {
-      // Check if this is a faculty sign-up
-      if (email.endsWith("@school.com")) {
-        // For faculty, create account normally but assign admin role
-        const userCredential = await createUserWithEmailAndPassword(auth, email, password);
-        
-        // Update Firestore with admin role
-        const userDocRef = doc(db, "users", userCredential.user.uid);
-        await updateDoc(userDocRef, {
-          role: "admin"
-        });
-        
+      // Create user with email and password
+      const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+      
+      // Determine role based on email domain
+      const isAdmin = email.endsWith("@school.com");
+      const userRole = isAdmin ? "admin" : "user";
+      
+      // Create user document in Firestore
+      const userDocRef = doc(db, "users", userCredential.user.uid);
+      await setDoc(userDocRef, {
+        email: userCredential.user.email,
+        name: userCredential.user.displayName || userCredential.user.email,
+        role: userRole,
+        enrolledCourses: [],
+        coursePreferences: {},
+        needsPasswordReset: false
+      });
+      
+      if (isAdmin) {
         showSuccess("Faculty account created successfully! You have admin privileges.");
       } else {
-        // Regular user sign-up
-        await createUserWithEmailAndPassword(auth, email, password);
         showSuccess("Account created successfully! You are now logged in.");
       }
     } catch (error: any) {
-      showError(`Sign up failed: ${error.message}`);
       console.error("Email Sign-Up Error:", error);
+      // Handle specific error codes
+      if (error.code === 'auth/email-already-in-use') {
+        showError("An account with this email already exists.");
+      } else if (error.code === 'auth/operation-not-allowed') {
+        showError("Email/password sign up is not enabled.");
+      } else if (error.code === 'auth/weak-password') {
+        showError("Password should be at least 6 characters.");
+      } else {
+        showError(`Sign up failed: ${error.message || "Unknown error"}`);
+      }
       throw error;
     } finally {
       setLoading(false);
@@ -136,8 +163,19 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       await signInWithEmailAndPassword(auth, email, password);
       showSuccess("Successfully logged in with email!");
     } catch (error: any) {
-      showError(`Login failed: ${error.message}`);
       console.error("Email Sign-In Error:", error);
+      // Handle specific error codes
+      if (error.code === 'auth/user-not-found') {
+        showError("No user found with this email.");
+      } else if (error.code === 'auth/wrong-password') {
+        showError("Incorrect password.");
+      } else if (error.code === 'auth/invalid-email') {
+        showError("Invalid email address.");
+      } else if (error.code === 'auth/operation-not-allowed') {
+        showError("Email/password sign in is not enabled.");
+      } else {
+        showError(`Login failed: ${error.message || "Unknown error"}`);
+      }
       throw error;
     } finally {
       setLoading(false);
@@ -150,8 +188,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       await signOut(auth);
       showSuccess("Successfully logged out!");
     } catch (error: any) {
-      showError(`Logout failed: ${error.message}`);
       console.error("Logout Error:", error);
+      showError(`Logout failed: ${error.message || "Unknown error"}`);
     } finally {
       setLoading(false);
     }
@@ -175,8 +213,15 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       setNeedsPasswordReset(false);
       showSuccess("Password updated successfully!");
     } catch (error: any) {
-      showError(`Failed to update password: ${error.message}`);
       console.error("Password Update Error:", error);
+      // Handle specific error codes
+      if (error.code === 'auth/weak-password') {
+        showError("Password should be at least 6 characters.");
+      } else if (error.code === 'auth/requires-recent-login') {
+        showError("For security, please log out and log back in before changing your password.");
+      } else {
+        showError(`Failed to update password: ${error.message || "Unknown error"}`);
+      }
       throw error;
     }
   };
@@ -186,8 +231,15 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       await sendPasswordResetEmail(auth, email);
       showSuccess("Password reset email sent! Check your inbox.");
     } catch (error: any) {
-      showError(`Failed to send password reset email: ${error.message}`);
       console.error("Password Reset Error:", error);
+      // Handle specific error codes
+      if (error.code === 'auth/user-not-found') {
+        showError("No user found with this email.");
+      } else if (error.code === 'auth/invalid-email') {
+        showError("Invalid email address.");
+      } else {
+        showError(`Failed to send password reset email: ${error.message || "Unknown error"}`);
+      }
       throw error;
     }
   };
