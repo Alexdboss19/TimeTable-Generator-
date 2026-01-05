@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useEffect, useState, ReactNode } from "react";
-import { User, signInWithPopup, signOut, createUserWithEmailAndPassword, signInWithEmailAndPassword } from "firebase/auth";
-import { doc, getDoc, setDoc } from "firebase/firestore";
+import { User, signInWithPopup, signOut, createUserWithEmailAndPassword, signInWithEmailAndPassword, updatePassword, sendPasswordResetEmail } from "firebase/auth";
+import { doc, getDoc, setDoc, updateDoc } from "firebase/firestore";
 import { auth, db, googleProvider } from "@/lib/firebase";
 import { showSuccess, showError } from "@/utils/toast";
 
@@ -15,12 +15,15 @@ interface AuthContextType {
   enrolledCourses: string[];
   coursePreferences: { [courseId: string]: PreferredSlot[] };
   loading: boolean;
+  needsPasswordReset: boolean;
   signInWithGoogle: () => Promise<void>;
   logout: () => Promise<void>;
   signUpWithEmail: (email: string, password: string) => Promise<void>;
   signInWithEmail: (email: string, password: string) => Promise<void>;
   toggleEnrollment: (courseId: string) => Promise<void>;
   updateCoursePreferences: (courseId: string, preferences: PreferredSlot[]) => Promise<void>;
+  changePassword: (newPassword: string) => Promise<void>;
+  resetPassword: (email: string) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -31,6 +34,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [enrolledCourses, setEnrolledCourses] = useState<string[]>([]);
   const [coursePreferences, setCoursePreferences] = useState<{ [courseId: string]: PreferredSlot[] }>({});
   const [loading, setLoading] = useState(true);
+  const [needsPasswordReset, setNeedsPasswordReset] = useState(false);
 
   useEffect(() => {
     const unsubscribe = auth.onAuthStateChanged(async (currentUser) => {
@@ -45,6 +49,11 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
           setRole(userData.role || "user");
           setEnrolledCourses(userData.enrolledCourses || []);
           setCoursePreferences(userData.coursePreferences || {});
+          
+          // Check if user needs to reset password (faculty members on first login)
+          if (userData.needsPasswordReset) {
+            setNeedsPasswordReset(true);
+          }
         } else {
           // New user - determine role based on email domain
           const email = currentUser.email || "";
@@ -58,6 +67,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
             role: userRole,
             enrolledCourses: [],
             coursePreferences: {},
+            needsPasswordReset: isAdmin // Faculty members need to reset password on first login
           });
           
           setRole(userRole);
@@ -66,7 +76,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
           
           // Show appropriate welcome message
           if (isAdmin) {
-            showSuccess("Welcome! You've been granted admin privileges.");
+            setNeedsPasswordReset(true);
+            showSuccess("Welcome faculty member! Please set a new password for your account.");
           }
         }
       } else {
@@ -75,6 +86,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         setRole(null);
         setEnrolledCourses([]);
         setCoursePreferences({});
+        setNeedsPasswordReset(false);
       }
       setLoading(false);
     });
@@ -98,9 +110,27 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const signUpWithEmail = async (email: string, password: string) => {
     setLoading(true);
     try {
-      const userCredential = await createUserWithEmailAndPassword(auth, email, password);
-      // User document will be created in onAuthStateChanged listener
-      showSuccess("Account created successfully! You are now logged in.");
+      // Check if this is a faculty sign-up
+      if (email.endsWith("@school.com")) {
+        // For faculty, we'll create the account with default password
+        // and then immediately sign them in
+        const userCredential = await createUserWithEmailAndPassword(auth, email, "Admin123");
+        
+        // Update the user's password to the one they provided
+        await updatePassword(userCredential.user, password);
+        
+        // Update Firestore to mark that they need to reset password on first login
+        const userDocRef = doc(db, "users", userCredential.user.uid);
+        await updateDoc(userDocRef, {
+          needsPasswordReset: true
+        });
+        
+        showSuccess("Faculty account created successfully! You'll be prompted to change your password on first login.");
+      } else {
+        // Regular user sign-up
+        await createUserWithEmailAndPassword(auth, email, password);
+        showSuccess("Account created successfully! You are now logged in.");
+      }
     } catch (error: any) {
       showError(`Sign up failed: ${error.message}`);
       console.error("Email Sign-Up Error:", error);
@@ -137,6 +167,41 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     }
   };
 
+  const changePassword = async (newPassword: string) => {
+    if (!user) {
+      showError("No user is currently logged in.");
+      return;
+    }
+    
+    try {
+      await updatePassword(user, newPassword);
+      
+      // Update Firestore to mark that password reset is complete
+      const userDocRef = doc(db, "users", user.uid);
+      await updateDoc(userDocRef, {
+        needsPasswordReset: false
+      });
+      
+      setNeedsPasswordReset(false);
+      showSuccess("Password updated successfully!");
+    } catch (error: any) {
+      showError(`Failed to update password: ${error.message}`);
+      console.error("Password Update Error:", error);
+      throw error;
+    }
+  };
+
+  const resetPassword = async (email: string) => {
+    try {
+      await sendPasswordResetEmail(auth, email);
+      showSuccess("Password reset email sent! Check your inbox.");
+    } catch (error: any) {
+      showError(`Failed to send password reset email: ${error.message}`);
+      console.error("Password Reset Error:", error);
+      throw error;
+    }
+  };
+
   const toggleEnrollment = async (courseId: string) => {
     if (!user) {
       showError("You must be logged in to enroll in courses.");
@@ -166,12 +231,15 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       enrolledCourses,
       coursePreferences,
       loading,
+      needsPasswordReset,
       signInWithGoogle,
       logout,
       signUpWithEmail,
       signInWithEmail,
       toggleEnrollment,
-      updateCoursePreferences
+      updateCoursePreferences,
+      changePassword,
+      resetPassword
     }}>
       {children}
     </AuthContext.Provider>

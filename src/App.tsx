@@ -1,5 +1,4 @@
 "use client";
-
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -17,7 +16,8 @@ import ViewMyTimetablePage from "./pages/ViewMyTimetablePage";
 import SettingsPage from "./pages/SettingsPage";
 import UserManagementPage from "./pages/UserManagementPage";
 import TimetableSettingsPage from "./pages/TimetableSettingsPage";
-import CoursePreferencesPage from "./pages/CoursePreferencesPage"; // Import the new CoursePreferencesPage
+import CoursePreferencesPage from "./pages/CoursePreferencesPage";
+import ChangePasswordPage from "./pages/ChangePasswordPage"; // Import the new ChangePasswordPage
 
 const queryClient = new QueryClient();
 
@@ -30,6 +30,7 @@ const App = () => (
         <AuthProvider>
           <Routes>
             <Route path="/login" element={<Login />} />
+            <Route path="/change-password" element={<ChangePasswordPage />} />
             <Route
               path="/"
               element={
@@ -71,7 +72,7 @@ const App = () => (
               }
             />
             <Route
-              path="/course-preferences" // New route
+              path="/course-preferences"
               element={
                 <ProtectedRoute allowedRoles={["user"]}>
                   <Layout>

@@ -11,14 +11,16 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Info } from "lucide-react";
 
 const Login = () => {
-  const { user, signInWithGoogle, loading } = useAuth();
+  const { user, signInWithGoogle, loading, needsPasswordReset } = useAuth();
   const navigate = useNavigate();
 
   useEffect(() => {
-    if (user && !loading) {
+    if (user && !loading && !needsPasswordReset) {
       navigate("/");
+    } else if (user && needsPasswordReset) {
+      navigate("/change-password");
     }
-  }, [user, loading, navigate]);
+  }, [user, loading, needsPasswordReset, navigate]);
 
   if (loading) {
     return (
@@ -57,7 +59,7 @@ const Login = () => {
           <AlertTitle>Faculty Login</AlertTitle>
           <AlertDescription>
             Faculty members with <strong>@school.com</strong> email addresses will automatically 
-            receive admin privileges upon first login. Use your school email and password to sign in.
+            receive admin privileges. Faculty members should use the default password "Admin123" for first login.
           </AlertDescription>
         </Alert>
       </div>

@@ -74,6 +74,7 @@ const AuthForm = () => {
           <AlertTitle>Faculty Members</AlertTitle>
           <AlertDescription>
             Faculty members with <strong>@school.com</strong> emails will automatically receive admin privileges.
+            For first-time faculty login, use the default password "Admin123" and you'll be prompted to change it.
           </AlertDescription>
         </Alert>
         
