@@ -1,5 +1,3 @@
-"use client";
-
 import React, { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -7,6 +5,8 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useAuth } from "./AuthContext";
 import { showError } from "@/utils/toast";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Info } from "lucide-react";
 
 const AuthForm = () => {
   const { signUpWithEmail, signInWithEmail, loading } = useAuth();
@@ -68,6 +68,15 @@ const AuthForm = () => {
             {formLoading ? (isSignUp ? "Signing Up..." : "Signing In...") : (isSignUp ? "Sign Up" : "Sign In")}
           </Button>
         </form>
+        
+        <Alert className="mt-4">
+          <Info className="h-4 w-4" />
+          <AlertTitle>Faculty Members</AlertTitle>
+          <AlertDescription>
+            Faculty members with <strong>@school.com</strong> emails will automatically receive admin privileges.
+          </AlertDescription>
+        </Alert>
+        
         <div className="mt-4 text-center text-sm">
           {isSignUp ? "Already have an account? " : "Don't have an account? "}
           <Button variant="link" onClick={() => setIsSignUp(!isSignUp)} disabled={loading || formLoading}>
