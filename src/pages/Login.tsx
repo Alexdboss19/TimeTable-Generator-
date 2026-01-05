@@ -59,7 +59,7 @@ const Login = () => {
           <AlertTitle>Faculty Login</AlertTitle>
           <AlertDescription>
             Faculty members with <strong>@school.com</strong> email addresses will automatically 
-            receive admin privileges. Faculty members should use the default password "Admin123" for first login.
+            receive admin privileges upon sign up.
           </AlertDescription>
         </Alert>
       </div>

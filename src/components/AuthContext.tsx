@@ -50,7 +50,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
           setEnrolledCourses(userData.enrolledCourses || []);
           setCoursePreferences(userData.coursePreferences || {});
           
-          // Check if user needs to reset password (faculty members on first login)
+          // Check if user needs to reset password
           if (userData.needsPasswordReset) {
             setNeedsPasswordReset(true);
           }
@@ -67,18 +67,12 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
             role: userRole,
             enrolledCourses: [],
             coursePreferences: {},
-            needsPasswordReset: isAdmin // Faculty members need to reset password on first login
+            needsPasswordReset: false
           });
           
           setRole(userRole);
           setEnrolledCourses([]);
           setCoursePreferences({});
-          
-          // Show appropriate welcome message
-          if (isAdmin) {
-            setNeedsPasswordReset(true);
-            showSuccess("Welcome faculty member! Please set a new password for your account.");
-          }
         }
       } else {
         // User logged out
@@ -112,20 +106,16 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     try {
       // Check if this is a faculty sign-up
       if (email.endsWith("@school.com")) {
-        // For faculty, we'll create the account with default password
-        // and then immediately sign them in
-        const userCredential = await createUserWithEmailAndPassword(auth, email, "Admin123");
+        // For faculty, create account normally but assign admin role
+        const userCredential = await createUserWithEmailAndPassword(auth, email, password);
         
-        // Update the user's password to the one they provided
-        await updatePassword(userCredential.user, password);
-        
-        // Update Firestore to mark that they need to reset password on first login
+        // Update Firestore with admin role
         const userDocRef = doc(db, "users", userCredential.user.uid);
         await updateDoc(userDocRef, {
-          needsPasswordReset: true
+          role: "admin"
         });
         
-        showSuccess("Faculty account created successfully! You'll be prompted to change your password on first login.");
+        showSuccess("Faculty account created successfully! You have admin privileges.");
       } else {
         // Regular user sign-up
         await createUserWithEmailAndPassword(auth, email, password);
