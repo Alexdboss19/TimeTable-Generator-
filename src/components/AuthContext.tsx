@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useEffect, useState, ReactNode } from "react";
 import { User, signInWithPopup, signOut, createUserWithEmailAndPassword, signInWithEmailAndPassword, updatePassword, sendPasswordResetEmail, GoogleAuthProvider, onAuthStateChanged } from "firebase/auth";
-import { doc, getDoc, setDoc, updateDoc } from "firebase/firestore";
+import { doc, getDoc, setDoc, updateDoc, arrayUnion, arrayRemove } from "firebase/firestore";
 import { auth, db, googleProvider } from "@/lib/firebase";
 import { showSuccess, showError } from "@/utils/toast";
 
@@ -175,7 +175,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       
       // Determine role based on email domain
       let userRole: "admin" | "teacher" | "student" | "user" = "user";
-      
       if (email.endsWith("@school.com")) {
         userRole = "admin";
       } else if (email.includes("teacher")) {
@@ -325,9 +324,39 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       return;
     }
     
-    // This function would need to be updated to work with Firestore
-    // For now, we'll keep the basic structure
-    showError("Enrollment functionality needs to be implemented with Firestore.");
+    try {
+      const userDocRef = doc(db, "users", user.uid);
+      
+      // Check if already enrolled
+      const isEnrolled = enrolledCourses.includes(courseId);
+      
+      if (isEnrolled) {
+        // Unenroll from course
+        await retryFirestoreOperation(() => updateDoc(userDocRef, {
+          enrolledCourses: arrayRemove(courseId)
+        }));
+        
+        // Update local state
+        setEnrolledCourses(prev => prev.filter(id => id !== courseId));
+        showSuccess("Successfully unenrolled from course!");
+      } else {
+        // Enroll in course
+        await retryFirestoreOperation(() => updateDoc(userDocRef, {
+          enrolledCourses: arrayUnion(courseId)
+        }));
+        
+        // Update local state
+        setEnrolledCourses(prev => [...prev, courseId]);
+        showSuccess("Successfully enrolled in course!");
+      }
+    } catch (error: any) {
+      console.error("Enrollment Error:", error);
+      if (error.code === 'unavailable') {
+        showError("Unable to update enrollment. Please check your connection and try again.");
+      } else {
+        showError("Failed to update enrollment. Please try again.");
+      }
+    }
   };
 
   const updateCoursePreferences = async (courseId: string, preferences: PreferredSlot[]) => {
@@ -336,31 +365,49 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       return;
     }
     
-    // This function would need to be updated to work with Firestore
-    // For now, we'll keep the basic structure
-    showError("Course preferences functionality needs to be implemented with Firestore.");
+    try {
+      const userDocRef = doc(db, "users", user.uid);
+      
+      // Update preferences in Firestore
+      await retryFirestoreOperation(() => updateDoc(userDocRef, {
+        [`coursePreferences.${courseId}`]: preferences
+      }));
+      
+      // Update local state
+      setCoursePreferences(prev => ({
+        ...prev,
+        [courseId]: preferences
+      }));
+      
+      showSuccess("Course preferences updated successfully!");
+    } catch (error: any) {
+      console.error("Preferences Update Error:", error);
+      if (error.code === 'unavailable') {
+        showError("Unable to update preferences. Please check your connection and try again.");
+      } else {
+        showError("Failed to update preferences. Please try again.");
+      }
+    }
   };
 
   return (
-    <AuthContext.Provider
-      value={{
-        user,
-        role,
-        enrolledCourses,
-        coursePreferences,
-        loading,
-        needsPasswordReset,
-        isOnline,
-        signInWithGoogle,
-        logout,
-        signUpWithEmail,
-        signInWithEmail,
-        toggleEnrollment,
-        updateCoursePreferences,
-        changePassword,
-        resetPassword
-      }}
-    >
+    <AuthContext.Provider value={{
+      user,
+      role,
+      enrolledCourses,
+      coursePreferences,
+      loading,
+      needsPasswordReset,
+      isOnline,
+      signInWithGoogle,
+      logout,
+      signUpWithEmail,
+      signInWithEmail,
+      toggleEnrollment,
+      updateCoursePreferences,
+      changePassword,
+      resetPassword
+    }}>
       {children}
     </AuthContext.Provider>
   );
