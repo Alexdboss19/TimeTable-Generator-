@@ -1,12 +1,11 @@
 "use client";
-
 import React, { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
 import { db } from "@/lib/firebase";
-import { collection, getDocs, query, where } from "firebase/firestore";
+import { collection, getDocs, query, where, addDoc, deleteDoc, doc } from "firebase/firestore";
 import { showError, showSuccess } from "@/utils/toast";
 import { DB_COLLECTIONS, LessonType, BlockType, RoomType, UserType, StudentGroupType, daysOfWeek } from "@/lib/constants";
 import { addLessonWithConflictCheck } from "@/utils/timetableUtils";
@@ -15,7 +14,7 @@ import { exportTimetableToPDF } from "@/utils/pdfExport";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Info, Search, Lightbulb, Download } from "lucide-react";
+import { Info, Search, Lightbulb, Download, Plus, Edit2, Trash2 } from "lucide-react";
 
 const TimetableGrid = () => {
   const [lessons, setLessons] = useState<LessonType[]>([]);
@@ -27,13 +26,14 @@ const TimetableGrid = () => {
   const [selectedDay, setSelectedDay] = useState("Monday");
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [isFindSlotDialogOpen, setIsFindSlotDialogOpen] = useState(false);
-  const [newLesson, setNewLesson] = useState<Omit<LessonType, 'id'>>({
+  const [newLesson, setNewLesson] = useState<Omit<LessonType, 'id'> & { id?: string }>({
     subject: "",
     teacherId: "",
     roomId: "",
     blockId: "",
     studentGroupId: ""
   });
+  const [editingLessonId, setEditingLessonId] = useState<string | null>(null);
   const [findSlotParams, setFindSlotParams] = useState<{
     subject: string;
     teacherId: string;
@@ -127,7 +127,6 @@ const TimetableGrid = () => {
     try {
       const slots = await findAvailableSlots(findSlotParams);
       setAvailableSlots(slots);
-
       if (slots.length === 0) {
         showError("No available slots found for the selected criteria");
       } else {
@@ -147,7 +146,6 @@ const TimetableGrid = () => {
 
     try {
       const bestSlot = await suggestBestSlot(findSlotParams);
-
       if (!bestSlot) {
         showError("No available slots found for the selected criteria");
         return;
@@ -208,17 +206,11 @@ const TimetableGrid = () => {
 
   // Handle form changes
   const handleInputChange = (field: keyof Omit<LessonType, 'id'>, value: string) => {
-    setNewLesson(prev => ({
-      ...prev,
-      [field]: value
-    }));
+    setNewLesson(prev => ({ ...prev, [field]: value }));
   };
 
   const handleFindSlotParamChange = (field: keyof typeof findSlotParams, value: string) => {
-    setFindSlotParams(prev => ({
-      ...prev,
-      [field]: value
-    }));
+    setFindSlotParams(prev => ({ ...prev, [field]: value }));
   };
 
   // Handle lesson submission
@@ -229,7 +221,15 @@ const TimetableGrid = () => {
     }
 
     try {
-      const addedLesson = await addLessonWithConflictCheck(newLesson);
+      const lessonToAdd = {
+        subject: newLesson.subject,
+        teacherId: newLesson.teacherId,
+        roomId: newLesson.roomId,
+        blockId: newLesson.blockId,
+        studentGroupId: newLesson.studentGroupId
+      };
+
+      const addedLesson = await addLessonWithConflictCheck(lessonToAdd);
       if (addedLesson) {
         setLessons(prev => [...prev, addedLesson]);
         setIsDialogOpen(false);
@@ -240,10 +240,80 @@ const TimetableGrid = () => {
           blockId: "",
           studentGroupId: ""
         });
+        setEditingLessonId(null);
       }
     } catch (error) {
       console.error("Error adding lesson:", error);
       // Error already handled by addLessonWithConflictCheck
+    }
+  };
+
+  // Handle lesson edit
+  const handleEditLesson = (lesson: LessonType) => {
+    setNewLesson({
+      subject: lesson.subject,
+      teacherId: lesson.teacherId,
+      roomId: lesson.roomId,
+      blockId: lesson.blockId,
+      studentGroupId: lesson.studentGroupId
+    });
+    setEditingLessonId(lesson.id);
+    setIsDialogOpen(true);
+  };
+
+  // Handle lesson update
+  const handleUpdateLesson = async () => {
+    if (!editingLessonId || !newLesson.subject || !newLesson.teacherId || !newLesson.roomId || !newLesson.blockId || !newLesson.studentGroupId) {
+      showError("All fields are required");
+      return;
+    }
+
+    try {
+      // First delete the existing lesson
+      await deleteDoc(doc(db, DB_COLLECTIONS.LESSONS, editingLessonId));
+      
+      // Then add the updated lesson with conflict checking
+      const lessonToAdd = {
+        subject: newLesson.subject,
+        teacherId: newLesson.teacherId,
+        roomId: newLesson.roomId,
+        blockId: newLesson.blockId,
+        studentGroupId: newLesson.studentGroupId
+      };
+
+      const addedLesson = await addLessonWithConflictCheck(lessonToAdd);
+      if (addedLesson) {
+        // Update the lessons state
+        setLessons(prev => [
+          ...prev.filter(l => l.id !== editingLessonId),
+          { ...addedLesson, id: addedLesson.id }
+        ]);
+        
+        setIsDialogOpen(false);
+        setNewLesson({
+          subject: "",
+          teacherId: "",
+          roomId: "",
+          blockId: "",
+          studentGroupId: ""
+        });
+        setEditingLessonId(null);
+      }
+    } catch (error) {
+      console.error("Error updating lesson:", error);
+      showError("Failed to update lesson");
+    }
+  };
+
+  // Handle lesson deletion
+  const handleDeleteLesson = async (lessonId: string) => {
+    try {
+      await deleteDoc(doc(db, DB_COLLECTIONS.LESSONS, lessonId));
+      setLessons(prev => prev.filter(lesson => lesson.id !== lessonId));
+      showSuccess("Lesson deleted successfully!");
+    } catch (error) {
+      console.error("Error deleting lesson:", error);
+      showError("Failed to delete lesson");
     }
   };
 
@@ -274,10 +344,13 @@ const TimetableGrid = () => {
           </SelectContent>
         </Select>
 
-        <Select value={viewMode} onValueChange={(value: "all" | "room" | "teacher" | "group") => {
-          setViewMode(value);
-          setSelectedFilterId("");
-        }}>
+        <Select 
+          value={viewMode} 
+          onValueChange={(value: "all" | "room" | "teacher" | "group") => {
+            setViewMode(value);
+            setSelectedFilterId("");
+          }}
+        >
           <SelectTrigger className="w-[180px]">
             <SelectValue placeholder="View by" />
           </SelectTrigger>
@@ -290,10 +363,9 @@ const TimetableGrid = () => {
         </Select>
 
         {viewMode !== "all" && (
-          <Select
-            value={selectedFilterId}
+          <Select 
+            value={selectedFilterId} 
             onValueChange={setSelectedFilterId}
-            disabled={!selectedFilterId}
           >
             <SelectTrigger className="w-[180px]">
               <SelectValue placeholder={`Select ${viewMode}`} />
@@ -316,12 +388,9 @@ const TimetableGrid = () => {
       <Card>
         <CardHeader className="flex flex-row items-center justify-between">
           <CardTitle>{selectedDay} Timetable</CardTitle>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleExportPDF}
-          >
-            <Download className="mr-2 h-4 w-4" /> Export PDF
+          <Button variant="outline" size="sm" onClick={handleExportPDF}>
+            <Download className="mr-2 h-4 w-4" />
+            Export PDF
           </Button>
         </CardHeader>
         <CardContent>
@@ -329,12 +398,27 @@ const TimetableGrid = () => {
             <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
               <thead className="bg-gray-50 dark:bg-gray-800">
                 <tr>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider dark:text-gray-400">Period</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider dark:text-gray-400">Time</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider dark:text-gray-400">Subject</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider dark:text-gray-400">Teacher</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider dark:text-gray-400">Room</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider dark:text-gray-400">Group</th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider dark:text-gray-400">
+                    Period
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider dark:text-gray-400">
+                    Time
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider dark:text-gray-400">
+                    Subject
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider dark:text-gray-400">
+                    Teacher
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider dark:text-gray-400">
+                    Room
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider dark:text-gray-400">
+                    Group
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider dark:text-gray-400">
+                    Actions
+                  </th>
                 </tr>
               </thead>
               <tbody className="bg-white divide-y divide-gray-200 dark:bg-gray-900 dark:divide-gray-700">
@@ -364,6 +448,44 @@ const TimetableGrid = () => {
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">
                         {group ? group.name : '-'}
                       </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">
+                        {!lesson ? (
+                          <Button 
+                            size="sm" 
+                            variant="outline" 
+                            onClick={() => {
+                              setNewLesson({
+                                subject: "",
+                                teacherId: "",
+                                roomId: "",
+                                blockId: block.id,
+                                studentGroupId: ""
+                              });
+                              setEditingLessonId(null);
+                              setIsDialogOpen(true);
+                            }}
+                          >
+                            <Plus className="h-4 w-4" />
+                          </Button>
+                        ) : (
+                          <div className="flex space-x-2">
+                            <Button 
+                              size="sm" 
+                              variant="outline" 
+                              onClick={() => handleEditLesson(lesson)}
+                            >
+                              <Edit2 className="h-4 w-4" />
+                            </Button>
+                            <Button 
+                              size="sm" 
+                              variant="destructive" 
+                              onClick={() => handleDeleteLesson(lesson.id)}
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          </div>
+                        )}
+                      </td>
                     </tr>
                   );
                 })}
@@ -376,11 +498,23 @@ const TimetableGrid = () => {
       <div className="mt-6 flex flex-wrap gap-4">
         <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
           <DialogTrigger asChild>
-            <Button>Add New Lesson</Button>
+            <Button onClick={() => {
+              setNewLesson({
+                subject: "",
+                teacherId: "",
+                roomId: "",
+                blockId: "",
+                studentGroupId: ""
+              });
+              setEditingLessonId(null);
+            }}>
+              <Plus className="mr-2 h-4 w-4" />
+              Add New Lesson
+            </Button>
           </DialogTrigger>
           <DialogContent className="sm:max-w-[600px]">
             <DialogHeader>
-              <DialogTitle>Add New Lesson</DialogTitle>
+              <DialogTitle>{editingLessonId ? "Edit Lesson" : "Add New Lesson"}</DialogTitle>
             </DialogHeader>
             <div className="grid gap-4 py-4">
               <div className="grid grid-cols-4 items-center gap-4">
@@ -476,7 +610,11 @@ const TimetableGrid = () => {
               </div>
             </div>
             <DialogFooter>
-              <Button onClick={handleAddLesson}>Add Lesson</Button>
+              {editingLessonId ? (
+                <Button onClick={handleUpdateLesson}>Update Lesson</Button>
+              ) : (
+                <Button onClick={handleAddLesson}>Add Lesson</Button>
+              )}
             </DialogFooter>
           </DialogContent>
         </Dialog>
@@ -484,7 +622,8 @@ const TimetableGrid = () => {
         <Dialog open={isFindSlotDialogOpen} onOpenChange={setIsFindSlotDialogOpen}>
           <DialogTrigger asChild>
             <Button variant="outline">
-              <Search className="mr-2 h-4 w-4" /> Find Available Slots
+              <Search className="mr-2 h-4 w-4" />
+              Find Available Slots
             </Button>
           </DialogTrigger>
           <DialogContent className="sm:max-w-[600px]">
@@ -563,13 +702,22 @@ const TimetableGrid = () => {
                   </SelectContent>
                 </Select>
               </div>
-
               {availableSlots.length > 0 && (
                 <div className="mt-4">
                   <h4 className="font-semibold mb-2">Available Slots:</h4>
                   <ul className="space-y-2 max-h-40 overflow-y-auto">
                     {availableSlots.map((slot) => (
-                      <li key={slot.blockId} className="p-2 border rounded bg-gray-50 dark:bg-gray-800">
+                      <li 
+                        key={slot.blockId} 
+                        className="p-2 border rounded bg-gray-50 dark:bg-gray-800 cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700"
+                        onClick={() => {
+                          setNewLesson(prev => ({
+                            ...prev,
+                            blockId: slot.blockId
+                          }));
+                          showSuccess(`Selected slot: ${slot.day} Period ${slot.period}`);
+                        }}
+                      >
                         <p className="font-medium">{slot.day} Period {slot.period}</p>
                         <p className="text-sm text-gray-600 dark:text-gray-400">
                           {slot.startTime} - {slot.endTime}
@@ -582,15 +730,17 @@ const TimetableGrid = () => {
             </div>
             <DialogFooter className="flex flex-col sm:flex-row gap-2">
               <Button onClick={handleFindSlots} className="w-full sm:w-auto">
-                <Search className="mr-2 h-4 w-4" /> Find Slots
+                <Search className="mr-2 h-4 w-4" />
+                Find Slots
               </Button>
-              <Button
-                onClick={handleSuggestSlot}
-                variant="outline"
+              <Button 
+                onClick={handleSuggestSlot} 
+                variant="outline" 
                 className="w-full sm:w-auto"
                 disabled={availableSlots.length === 0}
               >
-                <Lightbulb className="mr-2 h-4 w-4" /> Suggest Best Slot
+                <Lightbulb className="mr-2 h-4 w-4" />
+                Suggest Best Slot
               </Button>
             </DialogFooter>
           </DialogContent>
@@ -601,8 +751,8 @@ const TimetableGrid = () => {
         <Info className="h-4 w-4" />
         <AlertTitle>Timetable Tips</AlertTitle>
         <AlertDescription>
-          Use the "Find Available Slots" feature to quickly locate free time slots for your classes.
-          The system automatically checks for conflicts with teachers, rooms, and student groups.
+          Use the "Find Available Slots" feature to quickly locate free time slots for your classes. 
+          The system automatically checks for conflicts with teachers, rooms, and student groups. 
           Export your timetable to PDF for easy printing and sharing.
         </AlertDescription>
       </Alert>

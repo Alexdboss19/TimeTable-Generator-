@@ -1,7 +1,7 @@
 // src/components/Sidebar.tsx
 import React from "react";
 import { Link } from "react-router-dom";
-import { Home, Users, Book, CalendarDays, Settings, LogOut, UserCog, Clock, ListChecks } from "lucide-react"; // Import ListChecks icon
+import { Home, Users, Book, CalendarDays, Settings, LogOut, UserCog, Clock, ListChecks, Grid3X3, User, GraduationCap } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "./AuthContext";
 import { Button } from "@/components/ui/button";
@@ -19,43 +19,67 @@ const Sidebar = ({ className }: SidebarProps) => {
       name: "Dashboard",
       icon: Home,
       path: "/",
-      roles: ["admin", "user"],
+      roles: ["admin", "teacher", "student"],
+    },
+    {
+      name: "Admin Dashboard",
+      icon: UserCog,
+      path: "/admin-dashboard",
+      roles: ["admin"],
+    },
+    {
+      name: "Timetable Grid",
+      icon: Grid3X3,
+      path: "/timetable-grid",
+      roles: ["admin"],
+    },
+    {
+      name: "My Timetable",
+      icon: CalendarDays,
+      path: "/teacher-dashboard",
+      roles: ["teacher"],
+    },
+    {
+      name: "My Class Schedule",
+      icon: GraduationCap,
+      path: "/student-dashboard",
+      roles: ["student"],
     },
     {
       name: "Manage Data",
       icon: Users,
       path: "/manage-data",
-      roles: ["admin"], // Only admin can manage data
+      roles: ["admin"],
     },
     {
       name: "Generate Timetable",
       icon: CalendarDays,
       path: "/generate-timetable",
-      roles: ["admin"], // Only admin can generate timetables
+      roles: ["admin"],
     },
     {
       name: "View My Timetable",
       icon: Book,
       path: "/view-my-timetable",
-      roles: ["user"], // Only user can view their timetable
+      roles: ["user"],
     },
     {
-      name: "Course Preferences", // New item
-      icon: ListChecks, // New icon
+      name: "Course Preferences",
+      icon: ListChecks,
       path: "/course-preferences",
-      roles: ["user"], // Only user can manage course preferences
+      roles: ["user"],
     },
     {
       name: "User Management",
       icon: UserCog,
       path: "/manage-users",
-      roles: ["admin"], // Only admin can manage users
+      roles: ["admin"],
     },
     {
       name: "Timetable Settings",
       icon: Clock,
       path: "/timetable-settings",
-      roles: ["admin"], // Only admin can manage timetable settings
+      roles: ["admin"],
     },
     {
       name: "Settings",
@@ -69,7 +93,7 @@ const Sidebar = ({ className }: SidebarProps) => {
     <div
       className={cn(
         "flex h-full flex-col justify-between border-r bg-sidebar p-4 dark:bg-sidebar-background",
-        className,
+        className
       )}
     >
       <div className="space-y-4">
@@ -77,8 +101,9 @@ const Sidebar = ({ className }: SidebarProps) => {
           Timetable Gen
         </h2>
         <nav className="grid gap-2">
-          {navItems.map((item) =>
-            item.roles.includes(role || "user") ? ( // Default to 'user' if role is null during initial load
+          {navItems
+            .filter((item) => item.roles.includes(role || "user"))
+            .map((item) => (
               <Link
                 key={item.name}
                 to={item.path}
@@ -87,8 +112,7 @@ const Sidebar = ({ className }: SidebarProps) => {
                 <item.icon className="h-5 w-5" />
                 {item.name}
               </Link>
-            ) : null,
-          )}
+            ))}
         </nav>
       </div>
       <div className="mt-auto">

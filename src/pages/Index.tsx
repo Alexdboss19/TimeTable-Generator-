@@ -10,7 +10,8 @@ import { GeneratedTimetableResult, ScheduledCourse } from "@/utils/timetableGene
 import { daysOfWeek, timeSlots } from "@/lib/constants";
 import { toast } from "sonner";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { WifiOff } from "lucide-react";
+import { WifiOff, Calendar, Users, BookOpen, User, GraduationCap } from "lucide-react";
+import { Link } from "react-router-dom";
 
 const Index = () => {
   const { user, role, enrolledCourses, loading: authLoading, isOnline } = useAuth();
@@ -26,7 +27,6 @@ const Index = () => {
     const fetchLatestTimetable = () => {
       setLoadingTimetable(true);
       const q = query(collection(db, "generatedTimetables"), orderBy("generatedAt", "desc"), limit(1));
-      
       const unsubscribe = onSnapshot(
         q,
         (snapshot) => {
@@ -51,7 +51,7 @@ const Index = () => {
           setLoadingTimetable(false);
         }
       );
-      
+
       return () => unsubscribe();
     };
 
@@ -62,7 +62,7 @@ const Index = () => {
     const today = new Date();
     const currentDayIndex = today.getDay(); // 0 for Sunday, 1 for Monday, etc.
     const currentDayName = daysOfWeek[currentDayIndex - 1]; // Adjust for 0-indexed array and Sunday start
-    
+
     if (!currentDayName || !latestTimetable.grid[currentDayName]) {
       setTodayClasses([]);
       return;
@@ -119,7 +119,7 @@ const Index = () => {
         <p className="mb-8 text-xl text-gray-700 dark:text-gray-300">
           Your role: <span className="font-semibold capitalize">{role}</span>
         </p>
-        
+
         {!isOnline && (
           <Alert variant="destructive" className="mb-6">
             <WifiOff className="h-4 w-4" />
@@ -129,38 +129,127 @@ const Index = () => {
             </AlertDescription>
           </Alert>
         )}
-        
+
         <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
           {role === "admin" && (
             <>
-              <Card>
-                <CardHeader>
-                  <CardTitle>Manage Data</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <p className="text-gray-600 dark:text-gray-400">Add, edit, or delete teachers, classrooms, and subjects.</p>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardHeader>
-                  <CardTitle>Generate Timetable</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <p className="text-gray-600 dark:text-gray-400">Run the algorithm to create a new school timetable.</p>
-                </CardContent>
-              </Card>
+              <Link to="/admin-dashboard" className="block">
+                <Card className="h-full hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors">
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-2">
+                      <Users className="h-5 w-5" />
+                      Admin Dashboard
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <p className="text-gray-600 dark:text-gray-400">Manage all system resources and users.</p>
+                  </CardContent>
+                </Card>
+              </Link>
+              <Link to="/timetable-grid" className="block">
+                <Card className="h-full hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors">
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-2">
+                      <Calendar className="h-5 w-5" />
+                      Timetable Grid
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <p className="text-gray-600 dark:text-gray-400">View and manage the complete timetable.</p>
+                  </CardContent>
+                </Card>
+              </Link>
+              <Link to="/manage-data" className="block">
+                <Card className="h-full hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors">
+                  <CardHeader>
+                    <CardTitle>Manage Data</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <p className="text-gray-600 dark:text-gray-400">Add, edit, or delete teachers, classrooms, and subjects.</p>
+                  </CardContent>
+                </Card>
+              </Link>
+              <Link to="/generate-timetable" className="block">
+                <Card className="h-full hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors">
+                  <CardHeader>
+                    <CardTitle>Generate Timetable</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <p className="text-gray-600 dark:text-gray-400">Run the algorithm to create a new school timetable.</p>
+                  </CardContent>
+                </Card>
+              </Link>
             </>
           )}
+
+          {role === "teacher" && (
+            <>
+              <Link to="/teacher-dashboard" className="block">
+                <Card className="h-full hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors">
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-2">
+                      <User className="h-5 w-5" />
+                      My Timetable
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <p className="text-gray-600 dark:text-gray-400">View your personal teaching schedule.</p>
+                  </CardContent>
+                </Card>
+              </Link>
+              <Link to="/settings" className="block">
+                <Card className="h-full hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors">
+                  <CardHeader>
+                    <CardTitle>Settings</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <p className="text-gray-600 dark:text-gray-400">Adjust your account preferences.</p>
+                  </CardContent>
+                </Card>
+              </Link>
+            </>
+          )}
+
+          {role === "student" && (
+            <>
+              <Link to="/student-dashboard" className="block">
+                <Card className="h-full hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors">
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-2">
+                      <GraduationCap className="h-5 w-5" />
+                      My Class Schedule
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <p className="text-gray-600 dark:text-gray-400">View your class timetable for the week.</p>
+                  </CardContent>
+                </Card>
+              </Link>
+              <Link to="/settings" className="block">
+                <Card className="h-full hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors">
+                  <CardHeader>
+                    <CardTitle>Settings</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <p className="text-gray-600 dark:text-gray-400">Adjust your account preferences.</p>
+                  </CardContent>
+                </Card>
+              </Link>
+            </>
+          )}
+
           {role === "user" && (
             <>
-              <Card>
-                <CardHeader>
-                  <CardTitle>View My Timetable</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <p className="text-gray-600 dark:text-gray-400">See your personalized weekly schedule.</p>
-                </CardContent>
-              </Card>
+              <Link to="/view-my-timetable" className="block">
+                <Card className="h-full hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors">
+                  <CardHeader>
+                    <CardTitle>View My Timetable</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <p className="text-gray-600 dark:text-gray-400">See your personalized weekly schedule.</p>
+                  </CardContent>
+                </Card>
+              </Link>
               <Card>
                 <CardHeader>
                   <CardTitle>My Classes Today</CardTitle>
@@ -182,16 +271,32 @@ const Index = () => {
                   )}
                 </CardContent>
               </Card>
+              <Link to="/settings" className="block">
+                <Card className="h-full hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors">
+                  <CardHeader>
+                    <CardTitle>Settings</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <p className="text-gray-600 dark:text-gray-400">Adjust application preferences.</p>
+                  </CardContent>
+                </Card>
+              </Link>
             </>
           )}
-          <Card>
-            <CardHeader>
-              <CardTitle>Settings</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-gray-600 dark:text-gray-400">Adjust application preferences.</p>
-            </CardContent>
-          </Card>
+
+          <Link to="/settings" className="block">
+            <Card className="h-full hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <BookOpen className="h-5 w-5" />
+                  Settings
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p className="text-gray-600 dark:text-gray-400">Adjust application preferences.</p>
+              </CardContent>
+            </Card>
+          </Link>
         </div>
       </div>
       <MadeWithDyad />

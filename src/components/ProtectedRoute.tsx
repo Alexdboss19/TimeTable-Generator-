@@ -5,7 +5,7 @@ import { useAuth } from "./AuthContext";
 
 interface ProtectedRouteProps {
   children: ReactNode;
-  allowedRoles?: ("admin" | "user")[];
+  allowedRoles?: ("admin" | "teacher" | "student" | "user")[];
 }
 
 const ProtectedRoute = ({ children, allowedRoles }: ProtectedRouteProps) => {

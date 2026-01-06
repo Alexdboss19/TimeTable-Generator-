@@ -11,7 +11,7 @@ interface PreferredSlot {
 
 interface AuthContextType {
   user: User | null;
-  role: "admin" | "user" | null;
+  role: "admin" | "teacher" | "student" | "user" | null;
   enrolledCourses: string[];
   coursePreferences: { [courseId: string]: PreferredSlot[] };
   loading: boolean;
@@ -31,7 +31,7 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [user, setUser] = useState<User | null>(null);
-  const [role, setRole] = useState<"admin" | "user" | null>(null);
+  const [role, setRole] = useState<"admin" | "teacher" | "student" | "user" | null>(null);
   const [enrolledCourses, setEnrolledCourses] = useState<string[]>([]);
   const [coursePreferences, setCoursePreferences] = useState<{ [courseId: string]: PreferredSlot[] }>({});
   const [loading, setLoading] = useState(true);
@@ -94,8 +94,15 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
           } else {
             // New user - determine role based on email domain
             const email = currentUser.email || "";
-            const isAdmin = email.endsWith("@school.com");
-            const userRole = isAdmin ? "admin" : "user";
+            let userRole: "admin" | "teacher" | "student" | "user" = "user";
+            
+            if (email.endsWith("@school.com")) {
+              userRole = "admin";
+            } else if (email.includes("teacher")) {
+              userRole = "teacher";
+            } else if (email.includes("student")) {
+              userRole = "student";
+            }
             
             // Create new user document with appropriate role
             await retryFirestoreOperation(() => setDoc(userDocRef, {
@@ -167,8 +174,15 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       const userCredential = await createUserWithEmailAndPassword(auth, email, password);
       
       // Determine role based on email domain
-      const isAdmin = email.endsWith("@school.com");
-      const userRole = isAdmin ? "admin" : "user";
+      let userRole: "admin" | "teacher" | "student" | "user" = "user";
+      
+      if (email.endsWith("@school.com")) {
+        userRole = "admin";
+      } else if (email.includes("teacher")) {
+        userRole = "teacher";
+      } else if (email.includes("student")) {
+        userRole = "student";
+      }
       
       // Create user document in Firestore
       const userDocRef = doc(db, "users", userCredential.user.uid);
@@ -181,8 +195,14 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         needsPasswordReset: false
       }));
       
-      if (isAdmin) {
+      setRole(userRole);
+      
+      if (userRole === "admin") {
         showSuccess("Faculty account created successfully! You have admin privileges.");
+      } else if (userRole === "teacher") {
+        showSuccess("Teacher account created successfully!");
+      } else if (userRole === "student") {
+        showSuccess("Student account created successfully!");
       } else {
         showSuccess("Account created successfully! You are now logged in.");
       }
@@ -322,23 +342,25 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   };
 
   return (
-    <AuthContext.Provider value={{
-      user,
-      role,
-      enrolledCourses,
-      coursePreferences,
-      loading,
-      needsPasswordReset,
-      isOnline,
-      signInWithGoogle,
-      logout,
-      signUpWithEmail,
-      signInWithEmail,
-      toggleEnrollment,
-      updateCoursePreferences,
-      changePassword,
-      resetPassword
-    }}>
+    <AuthContext.Provider
+      value={{
+        user,
+        role,
+        enrolledCourses,
+        coursePreferences,
+        loading,
+        needsPasswordReset,
+        isOnline,
+        signInWithGoogle,
+        logout,
+        signUpWithEmail,
+        signInWithEmail,
+        toggleEnrollment,
+        updateCoursePreferences,
+        changePassword,
+        resetPassword
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );

@@ -20,6 +20,8 @@ import CoursePreferencesPage from "./pages/CoursePreferencesPage";
 import ChangePasswordPage from "./pages/ChangePasswordPage";
 import AdminDashboard from "./pages/AdminDashboard";
 import TimetableGrid from "./pages/TimetableGrid";
+import TeacherDashboard from "./pages/TeacherDashboard";
+import StudentDashboard from "./pages/StudentDashboard";
 
 const queryClient = new QueryClient();
 
@@ -36,7 +38,7 @@ const App = () => (
             <Route
               path="/"
               element={
-                <ProtectedRoute allowedRoles={["admin", "user"]}>
+                <ProtectedRoute allowedRoles={["admin", "teacher", "student", "user"]}>
                   <Layout>
                     <Index />
                   </Layout>
@@ -56,9 +58,29 @@ const App = () => (
             <Route
               path="/timetable-grid"
               element={
-                <ProtectedRoute allowedRoles={["admin", "user"]}>
+                <ProtectedRoute allowedRoles={["admin"]}>
                   <Layout>
                     <TimetableGrid />
+                  </Layout>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/teacher-dashboard"
+              element={
+                <ProtectedRoute allowedRoles={["teacher"]}>
+                  <Layout>
+                    <TeacherDashboard />
+                  </Layout>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/student-dashboard"
+              element={
+                <ProtectedRoute allowedRoles={["student"]}>
+                  <Layout>
+                    <StudentDashboard />
                   </Layout>
                 </ProtectedRoute>
               }
@@ -86,7 +108,7 @@ const App = () => (
             <Route
               path="/view-my-timetable"
               element={
-                <ProtectedRoute allowedRoles={["user"]}>
+                <ProtectedRoute allowedRoles={["user", "teacher", "student"]}>
                   <Layout>
                     <ViewMyTimetablePage />
                   </Layout>
@@ -106,7 +128,7 @@ const App = () => (
             <Route
               path="/settings"
               element={
-                <ProtectedRoute allowedRoles={["admin", "user"]}>
+                <ProtectedRoute allowedRoles={["admin", "teacher", "student", "user"]}>
                   <Layout>
                     <SettingsPage />
                   </Layout>
