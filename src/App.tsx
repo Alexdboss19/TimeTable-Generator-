@@ -17,7 +17,9 @@ import SettingsPage from "./pages/SettingsPage";
 import UserManagementPage from "./pages/UserManagementPage";
 import TimetableSettingsPage from "./pages/TimetableSettingsPage";
 import CoursePreferencesPage from "./pages/CoursePreferencesPage";
-import ChangePasswordPage from "./pages/ChangePasswordPage"; // Import the new ChangePasswordPage
+import ChangePasswordPage from "./pages/ChangePasswordPage";
+import AdminDashboard from "./pages/AdminDashboard";
+import TimetableGrid from "./pages/TimetableGrid";
 
 const queryClient = new QueryClient();
 
@@ -37,6 +39,26 @@ const App = () => (
                 <ProtectedRoute allowedRoles={["admin", "user"]}>
                   <Layout>
                     <Index />
+                  </Layout>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin-dashboard"
+              element={
+                <ProtectedRoute allowedRoles={["admin"]}>
+                  <Layout>
+                    <AdminDashboard />
+                  </Layout>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/timetable-grid"
+              element={
+                <ProtectedRoute allowedRoles={["admin", "user"]}>
+                  <Layout>
+                    <TimetableGrid />
                   </Layout>
                 </ProtectedRoute>
               }
