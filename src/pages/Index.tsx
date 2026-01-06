@@ -6,15 +6,14 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { db } from "@/lib/firebase";
 import { collection, onSnapshot, query, orderBy, limit } from "firebase/firestore";
 import { showError, showSuccess } from "@/utils/toast";
-import {
-  GeneratedTimetableResult,
-  ScheduledCourse,
-} from "@/utils/timetableGenerator";
+import { GeneratedTimetableResult, ScheduledCourse } from "@/utils/timetableGenerator";
 import { daysOfWeek, timeSlots } from "@/lib/constants";
-import { toast } from "sonner"; // Using sonner for toasts
+import { toast } from "sonner";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { WifiOff } from "lucide-react";
 
 const Index = () => {
-  const { user, role, enrolledCourses, loading: authLoading } = useAuth();
+  const { user, role, enrolledCourses, loading: authLoading, isOnline } = useAuth();
   const [todayClasses, setTodayClasses] = useState<ScheduledCourse[]>([]);
   const [loadingTimetable, setLoadingTimetable] = useState(true);
 
@@ -27,31 +26,43 @@ const Index = () => {
     const fetchLatestTimetable = () => {
       setLoadingTimetable(true);
       const q = query(collection(db, "generatedTimetables"), orderBy("generatedAt", "desc"), limit(1));
-      const unsubscribe = onSnapshot(q, (snapshot) => {
-        if (!snapshot.empty) {
-          const latestTimetable = snapshot.docs[0].data() as GeneratedTimetableResult;
-          processTimetableForToday(latestTimetable);
-        } else {
-          setTodayClasses([]);
-          showError("No timetable has been generated yet. Please ask an administrator to generate one.");
+      
+      const unsubscribe = onSnapshot(
+        q,
+        (snapshot) => {
+          if (!snapshot.empty) {
+            const latestTimetable = snapshot.docs[0].data() as GeneratedTimetableResult;
+            processTimetableForToday(latestTimetable);
+          } else {
+            setTodayClasses([]);
+            if (isOnline) {
+              showError("No timetable has been generated yet. Please ask an administrator to generate one.");
+            }
+          }
+          setLoadingTimetable(false);
+        },
+        (error) => {
+          console.error("Error fetching latest timetable: ", error);
+          if (error.code === 'unavailable') {
+            showError("Unable to load timetable. Please check your connection and try again.");
+          } else if (isOnline) {
+            showError("Failed to load the latest timetable.");
+          }
+          setLoadingTimetable(false);
         }
-        setLoadingTimetable(false);
-      }, (error) => {
-        console.error("Error fetching latest timetable: ", error);
-        showError("Failed to load the latest timetable.");
-        setLoadingTimetable(false);
-      });
+      );
+      
       return () => unsubscribe();
     };
 
     fetchLatestTimetable();
-  }, [role, enrolledCourses, authLoading]);
+  }, [role, enrolledCourses, authLoading, isOnline]);
 
   const processTimetableForToday = (latestTimetable: GeneratedTimetableResult) => {
     const today = new Date();
     const currentDayIndex = today.getDay(); // 0 for Sunday, 1 for Monday, etc.
     const currentDayName = daysOfWeek[currentDayIndex - 1]; // Adjust for 0-indexed array and Sunday start
-
+    
     if (!currentDayName || !latestTimetable.grid[currentDayName]) {
       setTodayClasses([]);
       return;
@@ -108,7 +119,17 @@ const Index = () => {
         <p className="mb-8 text-xl text-gray-700 dark:text-gray-300">
           Your role: <span className="font-semibold capitalize">{role}</span>
         </p>
-
+        
+        {!isOnline && (
+          <Alert variant="destructive" className="mb-6">
+            <WifiOff className="h-4 w-4" />
+            <AlertTitle>Offline Mode</AlertTitle>
+            <AlertDescription>
+              You are currently offline. Some features may be unavailable until you reconnect.
+            </AlertDescription>
+          </Alert>
+        )}
+        
         <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
           {role === "admin" && (
             <>

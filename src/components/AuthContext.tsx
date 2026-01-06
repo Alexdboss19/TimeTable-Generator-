@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useState, ReactNode } from "react";
-import { User, signInWithPopup, signOut, createUserWithEmailAndPassword, signInWithEmailAndPassword, updatePassword, sendPasswordResetEmail, GoogleAuthProvider } from "firebase/auth";
+import { User, signInWithPopup, signOut, createUserWithEmailAndPassword, signInWithEmailAndPassword, updatePassword, sendPasswordResetEmail, GoogleAuthProvider, onAuthStateChanged } from "firebase/auth";
 import { doc, getDoc, setDoc, updateDoc } from "firebase/firestore";
 import { auth, db, googleProvider } from "@/lib/firebase";
 import { showSuccess, showError } from "@/utils/toast";
@@ -16,6 +16,7 @@ interface AuthContextType {
   coursePreferences: { [courseId: string]: PreferredSlot[] };
   loading: boolean;
   needsPasswordReset: boolean;
+  isOnline: boolean;
   signInWithGoogle: () => Promise<void>;
   logout: () => Promise<void>;
   signUpWithEmail: (email: string, password: string) => Promise<void>;
@@ -35,44 +36,88 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [coursePreferences, setCoursePreferences] = useState<{ [courseId: string]: PreferredSlot[] }>({});
   const [loading, setLoading] = useState(true);
   const [needsPasswordReset, setNeedsPasswordReset] = useState(false);
+  const [isOnline, setIsOnline] = useState(navigator.onLine);
+
+  // Update online status
+  useEffect(() => {
+    const handleOnline = () => setIsOnline(true);
+    const handleOffline = () => {
+      setIsOnline(false);
+      showError("You are currently offline. Some features may be unavailable.");
+    };
+
+    window.addEventListener("online", handleOnline);
+    window.addEventListener("offline", handleOffline);
+
+    return () => {
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
+    };
+  }, []);
+
+  // Retry function for Firestore operations
+  const retryFirestoreOperation = async <T,>(operation: () => Promise<T>, retries = 3): Promise<T> => {
+    for (let i = 0; i < retries; i++) {
+      try {
+        return await operation();
+      } catch (error: any) {
+        if (error.code === 'unavailable' && i < retries - 1) {
+          // Wait before retrying (exponential backoff)
+          await new Promise(resolve => setTimeout(resolve, Math.pow(2, i) * 1000));
+          continue;
+        }
+        throw error;
+      }
+    }
+    throw new Error("Max retries reached");
+  };
 
   useEffect(() => {
-    const unsubscribe = auth.onAuthStateChanged(async (currentUser) => {
+    const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
       if (currentUser) {
         setUser(currentUser);
-        const userDocRef = doc(db, "users", currentUser.uid);
-        const userDoc = await getDoc(userDocRef);
-        
-        if (userDoc.exists()) {
-          // Existing user - load their data
-          const userData = userDoc.data();
-          setRole(userData.role || "user");
-          setEnrolledCourses(userData.enrolledCourses || []);
-          setCoursePreferences(userData.coursePreferences || {});
+        try {
+          const userDocRef = doc(db, "users", currentUser.uid);
+          const userDoc = await retryFirestoreOperation(() => getDoc(userDocRef));
           
-          // Check if user needs to reset password
-          if (userData.needsPasswordReset) {
-            setNeedsPasswordReset(true);
+          if (userDoc.exists()) {
+            // Existing user - load their data
+            const userData = userDoc.data();
+            setRole(userData.role || "user");
+            setEnrolledCourses(userData.enrolledCourses || []);
+            setCoursePreferences(userData.coursePreferences || {});
+            
+            // Check if user needs to reset password
+            if (userData.needsPasswordReset) {
+              setNeedsPasswordReset(true);
+            }
+          } else {
+            // New user - determine role based on email domain
+            const email = currentUser.email || "";
+            const isAdmin = email.endsWith("@school.com");
+            const userRole = isAdmin ? "admin" : "user";
+            
+            // Create new user document with appropriate role
+            await retryFirestoreOperation(() => setDoc(userDocRef, {
+              email: currentUser.email,
+              name: currentUser.displayName || currentUser.email,
+              role: userRole,
+              enrolledCourses: [],
+              coursePreferences: {},
+              needsPasswordReset: false
+            }));
+            
+            setRole(userRole);
+            setEnrolledCourses([]);
+            setCoursePreferences({});
           }
-        } else {
-          // New user - determine role based on email domain
-          const email = currentUser.email || "";
-          const isAdmin = email.endsWith("@school.com");
-          const userRole = isAdmin ? "admin" : "user";
-          
-          // Create new user document with appropriate role
-          await setDoc(userDocRef, {
-            email: currentUser.email,
-            name: currentUser.displayName || currentUser.email,
-            role: userRole,
-            enrolledCourses: [],
-            coursePreferences: {},
-            needsPasswordReset: false
-          });
-          
-          setRole(userRole);
-          setEnrolledCourses([]);
-          setCoursePreferences({});
+        } catch (error: any) {
+          console.error("Error fetching user data:", error);
+          if (error.code === 'unavailable') {
+            showError("Unable to load user data. Please check your connection and try again.");
+          } else {
+            showError("An error occurred while loading your data.");
+          }
         }
       } else {
         // User logged out
@@ -105,6 +150,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         return;
       } else if (error.code === 'auth/operation-not-allowed') {
         showError("Google Sign-In is not enabled. Please contact the administrator.");
+      } else if (error.code === 'auth/network-request-failed') {
+        showError("Network error. Please check your connection and try again.");
       } else {
         showError(`Login failed: ${error.message || "Unknown error"}`);
       }
@@ -125,14 +172,14 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       
       // Create user document in Firestore
       const userDocRef = doc(db, "users", userCredential.user.uid);
-      await setDoc(userDocRef, {
+      await retryFirestoreOperation(() => setDoc(userDocRef, {
         email: userCredential.user.email,
         name: userCredential.user.displayName || userCredential.user.email,
         role: userRole,
         enrolledCourses: [],
         coursePreferences: {},
         needsPasswordReset: false
-      });
+      }));
       
       if (isAdmin) {
         showSuccess("Faculty account created successfully! You have admin privileges.");
@@ -148,6 +195,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         showError("Email/password sign up is not enabled.");
       } else if (error.code === 'auth/weak-password') {
         showError("Password should be at least 6 characters.");
+      } else if (error.code === 'auth/network-request-failed') {
+        showError("Network error. Please check your connection and try again.");
       } else {
         showError(`Sign up failed: ${error.message || "Unknown error"}`);
       }
@@ -173,6 +222,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         showError("Invalid email address.");
       } else if (error.code === 'auth/operation-not-allowed') {
         showError("Email/password sign in is not enabled.");
+      } else if (error.code === 'auth/network-request-failed') {
+        showError("Network error. Please check your connection and try again.");
       } else {
         showError(`Login failed: ${error.message || "Unknown error"}`);
       }
@@ -206,9 +257,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       
       // Update Firestore to mark that password reset is complete
       const userDocRef = doc(db, "users", user.uid);
-      await updateDoc(userDocRef, {
+      await retryFirestoreOperation(() => updateDoc(userDocRef, {
         needsPasswordReset: false
-      });
+      }));
       
       setNeedsPasswordReset(false);
       showSuccess("Password updated successfully!");
@@ -219,6 +270,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         showError("Password should be at least 6 characters.");
       } else if (error.code === 'auth/requires-recent-login') {
         showError("For security, please log out and log back in before changing your password.");
+      } else if (error.code === 'auth/network-request-failed') {
+        showError("Network error. Please check your connection and try again.");
       } else {
         showError(`Failed to update password: ${error.message || "Unknown error"}`);
       }
@@ -237,6 +290,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         showError("No user found with this email.");
       } else if (error.code === 'auth/invalid-email') {
         showError("Invalid email address.");
+      } else if (error.code === 'auth/network-request-failed') {
+        showError("Network error. Please check your connection and try again.");
       } else {
         showError(`Failed to send password reset email: ${error.message || "Unknown error"}`);
       }
@@ -274,6 +329,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       coursePreferences,
       loading,
       needsPasswordReset,
+      isOnline,
       signInWithGoogle,
       logout,
       signUpWithEmail,
