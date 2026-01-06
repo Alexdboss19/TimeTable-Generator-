@@ -1,7 +1,7 @@
 "use client";
 
 import { jsPDF } from "jspdf";
-import "jspdf-autotable";
+import autoTable from "jspdf-autotable";
 import { showError, showSuccess } from "@/utils/toast";
 import { LessonType, BlockType, RoomType, UserType, StudentGroupType } from "@/lib/constants";
 
@@ -50,8 +50,8 @@ export const exportTimetableToPDF = (params: PDFExportParams) => {
       ];
     });
 
-    // Add table
-    doc.autoTable({
+    // Add table using the autoTable function
+    autoTable(doc, {
       head: [['Period', 'Time', 'Subject', 'Teacher', 'Room', 'Group']],
       body: tableData,
       startY: 40,
@@ -71,12 +71,12 @@ export const exportTimetableToPDF = (params: PDFExportParams) => {
     });
 
     // Add footer
-    const pageCount = doc.internal.getNumberOfPages();
+    const pageCount = (doc as any).internal.getNumberOfPages();
     for (let i = 1; i <= pageCount; i++) {
-      doc.setPage(i);
+      (doc as any).setPage(i);
       doc.setFontSize(8);
-      doc.text(`Generated on ${new Date().toLocaleDateString()} ${new Date().toLocaleTimeString()}`, 14, doc.internal.pageSize.height - 10);
-      doc.text(`Page ${i} of ${pageCount}`, doc.internal.pageSize.width - 14, doc.internal.pageSize.height - 10);
+      doc.text(`Generated on ${new Date().toLocaleDateString()} ${new Date().toLocaleTimeString()}`, 14, (doc.internal.pageSize.height - 10));
+      doc.text(`Page ${i} of ${pageCount}`, (doc.internal.pageSize.width - 14), (doc.internal.pageSize.height - 10));
     }
 
     // Save the PDF

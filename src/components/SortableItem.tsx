@@ -16,7 +16,7 @@ export function SortableItem({ id, children }: SortableItemProps) {
     setNodeRef,
     transform,
     transition,
-    isDragging
+    isDragging,
   } = useSortable({ id });
 
   const style = {
