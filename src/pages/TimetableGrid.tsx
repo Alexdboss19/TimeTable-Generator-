@@ -4,16 +4,22 @@ import React, { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
 import { db } from "@/lib/firebase";
 import { collection, getDocs, query, where } from "firebase/firestore";
 import { showError, showSuccess } from "@/utils/toast";
 import { DB_COLLECTIONS, LessonType, BlockType, RoomType, UserType, StudentGroupType, daysOfWeek } from "@/lib/constants";
 import { addLessonWithConflictCheck } from "@/utils/timetableUtils";
+import { findAvailableSlots, suggestBestSlot } from "@/utils/timetableAssistant";
+import { exportTimetableToPDF } from "@/utils/pdfExport";
 import { DndContext, closestCenter, KeyboardSensor, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { restrictToVerticalAxis } from '@dnd-kit/modifiers';
 import { SortableItem } from "@/components/SortableItem";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Info, Search, Lightbulb, Printer, Download } from "lucide-react";
 
 const TimetableGrid = () => {
   const [lessons, setLessons] = useState<LessonType[]>([]);
@@ -24,6 +30,7 @@ const TimetableGrid = () => {
   const [loading, setLoading] = useState(true);
   const [selectedDay, setSelectedDay] = useState("Monday");
   const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [isFindSlotDialogOpen, setIsFindSlotDialogOpen] = useState(false);
   const [newLesson, setNewLesson] = useState<Omit<LessonType, 'id'>>({
     subject: "",
     teacherId: "",
@@ -31,6 +38,26 @@ const TimetableGrid = () => {
     blockId: "",
     studentGroupId: ""
   });
+  const [findSlotParams, setFindSlotParams] = useState<{
+    subject: string;
+    teacherId: string;
+    roomId: string;
+    studentGroupId: string;
+  }>({
+    subject: "",
+    teacherId: "",
+    roomId: "",
+    studentGroupId: ""
+  });
+  const [availableSlots, setAvailableSlots] = useState<{
+    blockId: string;
+    day: string;
+    period: number;
+    startTime: string;
+    endTime: string;
+  }[]>([]);
+  const [viewMode, setViewMode] = useState<"all" | "room" | "teacher" | "group">("all");
+  const [selectedFilterId, setSelectedFilterId] = useState("");
 
   // DnD Kit setup
   const sensors = useSensors(
@@ -103,6 +130,76 @@ const TimetableGrid = () => {
     fetchData();
   }, []);
 
+  const handleFindSlots = async () => {
+    if (!findSlotParams.subject || !findSlotParams.teacherId || !findSlotParams.roomId || !findSlotParams.studentGroupId) {
+      showError("All fields are required to find available slots");
+      return;
+    }
+
+    try {
+      const slots = await findAvailableSlots(findSlotParams);
+      setAvailableSlots(slots);
+
+      if (slots.length === 0) {
+        showError("No available slots found for the selected criteria");
+      } else {
+        showSuccess(`Found ${slots.length} available slot(s) for this class`);
+      }
+    } catch (error) {
+      console.error("Error finding slots:", error);
+      showError("Failed to find available slots");
+    }
+  };
+
+  const handleSuggestSlot = async () => {
+    if (!findSlotParams.subject || !findSlotParams.teacherId || !findSlotParams.roomId || !findSlotParams.studentGroupId) {
+      showError("All fields are required to suggest a slot");
+      return;
+    }
+
+    try {
+      const bestSlot = await suggestBestSlot(findSlotParams);
+
+      if (!bestSlot) {
+        showError("No available slots found for the selected criteria");
+        return;
+      }
+
+      // Auto-fill the new lesson form with the suggested slot
+      setNewLesson({
+        subject: findSlotParams.subject,
+        teacherId: findSlotParams.teacherId,
+        roomId: findSlotParams.roomId,
+        blockId: bestSlot.blockId,
+        studentGroupId: findSlotParams.studentGroupId
+      });
+
+      setIsFindSlotDialogOpen(false);
+      setIsDialogOpen(true);
+      showSuccess(`Suggested slot: ${bestSlot.day} Period ${bestSlot.period} (${bestSlot.startTime}-${bestSlot.endTime})`);
+    } catch (error) {
+      console.error("Error suggesting slot:", error);
+      showError("Failed to suggest a slot");
+    }
+  };
+
+  const handleExportPDF = () => {
+    const filteredLessons = lessons.filter(lesson => {
+      const block = blocks.find(b => b.id === lesson.blockId);
+      return block && block.day === selectedDay;
+    });
+
+    exportTimetableToPDF({
+      lessons: filteredLessons,
+      blocks,
+      rooms,
+      teachers,
+      studentGroups,
+      title: "School Timetable",
+      selectedDay
+    });
+  };
+
   // Filter blocks for selected day
   const dayBlocks = blocks.filter(block => block.day === selectedDay);
 
@@ -112,9 +209,25 @@ const TimetableGrid = () => {
     return block && block.day === selectedDay;
   });
 
+  // Filter lessons based on view mode
+  const filteredLessons = dayLessons.filter(lesson => {
+    if (viewMode === "all") return true;
+    if (viewMode === "room" && lesson.roomId === selectedFilterId) return true;
+    if (viewMode === "teacher" && lesson.teacherId === selectedFilterId) return true;
+    if (viewMode === "group" && lesson.studentGroupId === selectedFilterId) return true;
+    return false;
+  });
+
   // Handle form changes
   const handleInputChange = (field: keyof Omit<LessonType, 'id'>, value: string) => {
     setNewLesson(prev => ({
+      ...prev,
+      [field]: value
+    }));
+  };
+
+  const handleFindSlotParamChange = (field: keyof typeof findSlotParams, value: string) => {
+    setFindSlotParams(prev => ({
       ...prev,
       [field]: value
     }));
@@ -174,7 +287,7 @@ const TimetableGrid = () => {
         View and manage the school timetable.
       </p>
 
-      <div className="mb-6">
+      <div className="mb-6 flex flex-wrap gap-4">
         <Select value={selectedDay} onValueChange={setSelectedDay}>
           <SelectTrigger className="w-[180px]">
             <SelectValue placeholder="Select day" />
@@ -185,11 +298,56 @@ const TimetableGrid = () => {
             ))}
           </SelectContent>
         </Select>
+
+        <Select value={viewMode} onValueChange={(value: "all" | "room" | "teacher" | "group") => {
+          setViewMode(value);
+          setSelectedFilterId("");
+        }}>
+          <SelectTrigger className="w-[180px]">
+            <SelectValue placeholder="View by" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All Classes</SelectItem>
+            <SelectItem value="room">By Room</SelectItem>
+            <SelectItem value="teacher">By Teacher</SelectItem>
+            <SelectItem value="group">By Class</SelectItem>
+          </SelectContent>
+        </Select>
+
+        {viewMode !== "all" && (
+          <Select
+            value={selectedFilterId}
+            onValueChange={setSelectedFilterId}
+            disabled={!selectedFilterId}
+          >
+            <SelectTrigger className="w-[180px]">
+              <SelectValue placeholder={`Select ${viewMode}`} />
+            </SelectTrigger>
+            <SelectContent>
+              {viewMode === "room" && rooms.map((room) => (
+                <SelectItem key={room.id} value={room.id}>{room.name}</SelectItem>
+              ))}
+              {viewMode === "teacher" && teachers.map((teacher) => (
+                <SelectItem key={teacher.uid} value={teacher.uid}>{teacher.name}</SelectItem>
+              ))}
+              {viewMode === "group" && studentGroups.map((group) => (
+                <SelectItem key={group.id} value={group.id}>{group.name}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
       </div>
 
       <Card>
-        <CardHeader>
+        <CardHeader className="flex flex-row items-center justify-between">
           <CardTitle>{selectedDay} Timetable</CardTitle>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleExportPDF}
+          >
+            <Download className="mr-2 h-4 w-4" /> Export PDF
+          </Button>
         </CardHeader>
         <CardContent>
           <div className="overflow-x-auto">
@@ -206,7 +364,7 @@ const TimetableGrid = () => {
               </thead>
               <tbody className="bg-white divide-y divide-gray-200 dark:bg-gray-900 dark:divide-gray-700">
                 {dayBlocks.map((block) => {
-                  const lesson = dayLessons.find(l => l.blockId === block.id);
+                  const lesson = filteredLessons.find(l => l.blockId === block.id);
                   const teacher = teachers.find(t => t.uid === lesson?.teacherId);
                   const room = rooms.find(r => r.id === lesson?.roomId);
                   const group = studentGroups.find(g => g.id === lesson?.studentGroupId);
@@ -240,7 +398,7 @@ const TimetableGrid = () => {
         </CardContent>
       </Card>
 
-      <div className="mt-6">
+      <div className="mt-6 flex flex-wrap gap-4">
         <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
           <DialogTrigger asChild>
             <Button>Add New Lesson</Button>
@@ -342,10 +500,137 @@ const TimetableGrid = () => {
                 </Select>
               </div>
             </div>
-            <Button onClick={handleAddLesson}>Add Lesson</Button>
+            <DialogFooter>
+              <Button onClick={handleAddLesson}>Add Lesson</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        <Dialog open={isFindSlotDialogOpen} onOpenChange={setIsFindSlotDialogOpen}>
+          <DialogTrigger asChild>
+            <Button variant="outline">
+              <Search className="mr-2 h-4 w-4" /> Find Available Slots
+            </Button>
+          </DialogTrigger>
+          <DialogContent className="sm:max-w-[600px]">
+            <DialogHeader>
+              <DialogTitle>Find Available Slots</DialogTitle>
+            </DialogHeader>
+            <div className="grid gap-4 py-4">
+              <div className="grid grid-cols-4 items-center gap-4">
+                <Label htmlFor="find-subject" className="text-right">
+                  Subject
+                </Label>
+                <Input
+                  id="find-subject"
+                  value={findSlotParams.subject}
+                  onChange={(e) => handleFindSlotParamChange('subject', e.target.value)}
+                  className="col-span-3"
+                />
+              </div>
+              <div className="grid grid-cols-4 items-center gap-4">
+                <Label htmlFor="find-teacher" className="text-right">
+                  Teacher
+                </Label>
+                <Select
+                  value={findSlotParams.teacherId}
+                  onValueChange={(value) => handleFindSlotParamChange('teacherId', value)}
+                >
+                  <SelectTrigger id="find-teacher" className="col-span-3">
+                    <SelectValue placeholder="Select teacher" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {teachers.map((teacher) => (
+                      <SelectItem key={teacher.uid} value={teacher.uid}>
+                        {teacher.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="grid grid-cols-4 items-center gap-4">
+                <Label htmlFor="find-room" className="text-right">
+                  Room
+                </Label>
+                <Select
+                  value={findSlotParams.roomId}
+                  onValueChange={(value) => handleFindSlotParamChange('roomId', value)}
+                >
+                  <SelectTrigger id="find-room" className="col-span-3">
+                    <SelectValue placeholder="Select room" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {rooms.map((room) => (
+                      <SelectItem key={room.id} value={room.id}>
+                        {room.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="grid grid-cols-4 items-center gap-4">
+                <Label htmlFor="find-group" className="text-right">
+                  Student Group
+                </Label>
+                <Select
+                  value={findSlotParams.studentGroupId}
+                  onValueChange={(value) => handleFindSlotParamChange('studentGroupId', value)}
+                >
+                  <SelectTrigger id="find-group" className="col-span-3">
+                    <SelectValue placeholder="Select student group" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {studentGroups.map((group) => (
+                      <SelectItem key={group.id} value={group.id}>
+                        {group.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {availableSlots.length > 0 && (
+                <div className="mt-4">
+                  <h4 className="font-semibold mb-2">Available Slots:</h4>
+                  <ul className="space-y-2 max-h-40 overflow-y-auto">
+                    {availableSlots.map((slot) => (
+                      <li key={slot.blockId} className="p-2 border rounded bg-gray-50 dark:bg-gray-800">
+                        <p className="font-medium">{slot.day} Period {slot.period}</p>
+                        <p className="text-sm text-gray-600 dark:text-gray-400">
+                          {slot.startTime} - {slot.endTime}
+                        </p>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+            <DialogFooter className="flex flex-col sm:flex-row gap-2">
+              <Button onClick={handleFindSlots} className="w-full sm:w-auto">
+                <Search className="mr-2 h-4 w-4" /> Find Slots
+              </Button>
+              <Button
+                onClick={handleSuggestSlot}
+                variant="outline"
+                className="w-full sm:w-auto"
+                disabled={availableSlots.length === 0}
+              >
+                <Lightbulb className="mr-2 h-4 w-4" /> Suggest Best Slot
+              </Button>
+            </DialogFooter>
           </DialogContent>
         </Dialog>
       </div>
+
+      <Alert className="mt-6">
+        <Info className="h-4 w-4" />
+        <AlertTitle>Timetable Tips</AlertTitle>
+        <AlertDescription>
+          Use the "Find Available Slots" feature to quickly locate free time slots for your classes.
+          The system automatically checks for conflicts with teachers, rooms, and student groups.
+          Export your timetable to PDF for easy printing and sharing.
+        </AlertDescription>
+      </Alert>
     </div>
   );
 };
