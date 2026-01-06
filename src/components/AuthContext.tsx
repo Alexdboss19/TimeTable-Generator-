@@ -73,6 +73,13 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   };
 
   useEffect(() => {
+    // Check if Firebase is properly configured
+    if (!auth || !db) {
+      console.error("Firebase is not properly configured. Please check your .env file.");
+      setLoading(false);
+      return;
+    }
+
     const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
       if (currentUser) {
         setUser(currentUser);
@@ -141,6 +148,12 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   }, []);
 
   const signInWithGoogle = async () => {
+    // Check if Firebase is properly configured
+    if (!auth || !googleProvider) {
+      showError("Authentication is not properly configured. Please check your .env file.");
+      return;
+    }
+
     try {
       setLoading(true);
       // Ensure we're using the correct provider
@@ -168,6 +181,12 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   };
 
   const signUpWithEmail = async (email: string, password: string) => {
+    // Check if Firebase is properly configured
+    if (!auth || !db) {
+      showError("Authentication is not properly configured. Please check your .env file.");
+      return;
+    }
+
     setLoading(true);
     try {
       // Create user with email and password
@@ -226,6 +245,12 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   };
 
   const signInWithEmail = async (email: string, password: string) => {
+    // Check if Firebase is properly configured
+    if (!auth) {
+      showError("Authentication is not properly configured. Please check your .env file.");
+      return;
+    }
+
     setLoading(true);
     try {
       await signInWithEmailAndPassword(auth, email, password);
@@ -253,6 +278,12 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   };
 
   const logout = async () => {
+    // Check if Firebase is properly configured
+    if (!auth) {
+      showError("Authentication is not properly configured. Please check your .env file.");
+      return;
+    }
+
     try {
       setLoading(true);
       await signOut(auth);
@@ -268,6 +299,12 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const changePassword = async (newPassword: string) => {
     if (!user) {
       showError("No user is currently logged in.");
+      return;
+    }
+
+    // Check if Firebase is properly configured
+    if (!auth) {
+      showError("Authentication is not properly configured. Please check your .env file.");
       return;
     }
     
@@ -299,6 +336,12 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   };
 
   const resetPassword = async (email: string) => {
+    // Check if Firebase is properly configured
+    if (!auth) {
+      showError("Authentication is not properly configured. Please check your .env file.");
+      return;
+    }
+
     try {
       await sendPasswordResetEmail(auth, email);
       showSuccess("Password reset email sent! Check your inbox.");
@@ -321,6 +364,12 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const toggleEnrollment = async (courseId: string) => {
     if (!user) {
       showError("You must be logged in to enroll in courses.");
+      return;
+    }
+
+    // Check if Firebase is properly configured
+    if (!db) {
+      showError("Database is not properly configured. Please check your .env file.");
       return;
     }
     
@@ -362,6 +411,12 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const updateCoursePreferences = async (courseId: string, preferences: PreferredSlot[]) => {
     if (!user) {
       showError("You must be logged in to update course preferences.");
+      return;
+    }
+
+    // Check if Firebase is properly configured
+    if (!db) {
+      showError("Database is not properly configured. Please check your .env file.");
       return;
     }
     
