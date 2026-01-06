@@ -12,14 +12,10 @@ import { DB_COLLECTIONS, LessonType, BlockType, RoomType, UserType, StudentGroup
 import { addLessonWithConflictCheck } from "@/utils/timetableUtils";
 import { findAvailableSlots, suggestBestSlot } from "@/utils/timetableAssistant";
 import { exportTimetableToPDF } from "@/utils/pdfExport";
-import { DndContext, closestCenter, KeyboardSensor, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
-import { arrayMove, SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy } from '@dnd-kit/sortable';
-import { restrictToVerticalAxis } from '@dnd-kit/modifiers';
-import { SortableItem } from "@/components/SortableItem";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Info, Search, Lightbulb, Printer, Download } from "lucide-react";
+import { Info, Search, Lightbulb, Download } from "lucide-react";
 
 const TimetableGrid = () => {
   const [lessons, setLessons] = useState<LessonType[]>([]);
@@ -58,14 +54,6 @@ const TimetableGrid = () => {
   }[]>([]);
   const [viewMode, setViewMode] = useState<"all" | "room" | "teacher" | "group">("all");
   const [selectedFilterId, setSelectedFilterId] = useState("");
-
-  // DnD Kit setup
-  const sensors = useSensors(
-    useSensor(PointerSensor),
-    useSensor(KeyboardSensor, {
-      coordinateGetter: sortableKeyboardCoordinates,
-    })
-  );
 
   // Fetch all data on component mount
   useEffect(() => {
@@ -256,19 +244,6 @@ const TimetableGrid = () => {
     } catch (error) {
       console.error("Error adding lesson:", error);
       // Error already handled by addLessonWithConflictCheck
-    }
-  };
-
-  // Handle drag and drop
-  const handleDragEnd = (event: any) => {
-    const { active, over } = event;
-
-    if (active.id !== over.id) {
-      setLessons((prev) => {
-        const oldIndex = prev.findIndex(lesson => lesson.id === active.id);
-        const newIndex = prev.findIndex(lesson => lesson.id === over.id);
-        return arrayMove(prev, oldIndex, newIndex);
-      });
     }
   };
 

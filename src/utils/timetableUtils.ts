@@ -1,4 +1,4 @@
-// src/utils/timetableUtils.ts
+"use client";
 
 import { db } from "@/lib/firebase";
 import { collection, query, where, getDocs, addDoc } from "firebase/firestore";
@@ -139,88 +139,5 @@ export const addLessonWithConflictCheck = async (lesson: Omit<LessonType, 'id'>)
     console.error("Error adding lesson:", error);
     showError("Failed to schedule lesson");
     return null;
-  }
-};
-
-/**
- * Get all available blocks for a specific day
- * @param day The day to get blocks for
- * @returns Promise<BlockType[]> Array of blocks for the day
- */
-export const getBlocksForDay = async (day: string): Promise<BlockType[]> => {
-  try {
-    const blocksRef = collection(db, DB_COLLECTIONS.BLOCKS);
-    const q = query(blocksRef, where("day", "==", day));
-    const querySnapshot = await getDocs(q);
-
-    return querySnapshot.docs.map(doc => ({
-      id: doc.id,
-      ...doc.data()
-    })) as BlockType[];
-  } catch (error) {
-    console.error("Error getting blocks for day:", error);
-    showError("Failed to load time slots");
-    return [];
-  }
-};
-
-/**
- * Get all rooms from the database
- * @returns Promise<RoomType[]> Array of rooms
- */
-export const getAllRooms = async (): Promise<RoomType[]> => {
-  try {
-    const roomsRef = collection(db, DB_COLLECTIONS.ROOMS);
-    const querySnapshot = await getDocs(roomsRef);
-
-    return querySnapshot.docs.map(doc => ({
-      id: doc.id,
-      ...doc.data()
-    })) as RoomType[];
-  } catch (error) {
-    console.error("Error getting rooms:", error);
-    showError("Failed to load rooms");
-    return [];
-  }
-};
-
-/**
- * Get all teachers from the database
- * @returns Promise<UserType[]> Array of teachers
- */
-export const getAllTeachers = async (): Promise<UserType[]> => {
-  try {
-    const usersRef = collection(db, DB_COLLECTIONS.USERS);
-    const q = query(usersRef, where("role", "==", "teacher"));
-    const querySnapshot = await getDocs(q);
-
-    return querySnapshot.docs.map(doc => ({
-      uid: doc.id,
-      ...doc.data()
-    })) as UserType[];
-  } catch (error) {
-    console.error("Error getting teachers:", error);
-    showError("Failed to load teachers");
-    return [];
-  }
-};
-
-/**
- * Get all student groups from the database
- * @returns Promise<StudentGroupType[]> Array of student groups
- */
-export const getAllStudentGroups = async (): Promise<StudentGroupType[]> => {
-  try {
-    const groupsRef = collection(db, DB_COLLECTIONS.STUDENT_GROUPS);
-    const querySnapshot = await getDocs(groupsRef);
-
-    return querySnapshot.docs.map(doc => ({
-      id: doc.id,
-      ...doc.data()
-    })) as StudentGroupType[];
-  } catch (error) {
-    console.error("Error getting student groups:", error);
-    showError("Failed to load student groups");
-    return [];
   }
 };
