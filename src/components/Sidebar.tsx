@@ -19,7 +19,7 @@ const Sidebar = ({ className }: SidebarProps) => {
       name: "Dashboard",
       icon: Home,
       path: "/",
-      roles: ["admin", "teacher", "student"],
+      roles: ["admin", "teacher", "student", "user"],
     },
     {
       name: "Admin Dashboard",
@@ -61,7 +61,7 @@ const Sidebar = ({ className }: SidebarProps) => {
       name: "View My Timetable",
       icon: Book,
       path: "/view-my-timetable",
-      roles: ["user"],
+      roles: ["user", "teacher", "student"],
     },
     {
       name: "Course Preferences",
@@ -85,7 +85,7 @@ const Sidebar = ({ className }: SidebarProps) => {
       name: "Settings",
       icon: Settings,
       path: "/settings",
-      roles: ["admin", "user"],
+      roles: ["admin", "teacher", "student", "user"],
     },
   ];
 

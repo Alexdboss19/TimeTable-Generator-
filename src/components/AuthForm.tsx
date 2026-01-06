@@ -45,32 +45,32 @@ const AuthForm = () => {
         <form onSubmit={handleSubmit} className="grid gap-4">
           <div className="grid gap-2">
             <Label htmlFor="email">Email</Label>
-            <Input
-              id="email"
-              type="email"
-              placeholder="m@example.com"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-              disabled={loading || formLoading}
+            <Input 
+              id="email" 
+              type="email" 
+              placeholder="m@example.com" 
+              value={email} 
+              onChange={(e) => setEmail(e.target.value)} 
+              required 
+              disabled={loading || formLoading} 
             />
           </div>
           <div className="grid gap-2">
             <Label htmlFor="password">Password</Label>
             <div className="relative">
-              <Input
-                id="password"
-                type={showPassword ? "text" : "password"}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-                disabled={loading || formLoading}
-                className="pr-10"
+              <Input 
+                id="password" 
+                type={showPassword ? "text" : "password"} 
+                value={password} 
+                onChange={(e) => setPassword(e.target.value)} 
+                required 
+                disabled={loading || formLoading} 
+                className="pr-10" 
               />
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
+              <Button 
+                type="button" 
+                variant="ghost" 
+                size="sm" 
                 className="absolute right-0 top-0 h-full px-3 py-2 hover:bg-transparent"
                 onClick={() => setShowPassword(!showPassword)}
                 disabled={loading || formLoading}
@@ -87,7 +87,6 @@ const AuthForm = () => {
             {formLoading ? (isSignUp ? "Signing Up..." : "Signing In...") : (isSignUp ? "Sign Up" : "Sign In")}
           </Button>
         </form>
-        
         <Alert className="mt-4">
           <Info className="h-4 w-4" />
           <AlertTitle>Faculty Members</AlertTitle>
@@ -95,10 +94,13 @@ const AuthForm = () => {
             Faculty members with <strong>@school.com</strong> emails will automatically receive admin privileges.
           </AlertDescription>
         </Alert>
-        
         <div className="mt-4 text-center text-sm">
           {isSignUp ? "Already have an account? " : "Don't have an account? "}
-          <Button variant="link" onClick={() => setIsSignUp(!isSignUp)} disabled={loading || formLoading}>
+          <Button 
+            variant="link" 
+            onClick={() => setIsSignUp(!isSignUp)} 
+            disabled={loading || formLoading}
+          >
             {isSignUp ? "Sign In" : "Sign Up"}
           </Button>
         </div>

@@ -49,17 +49,16 @@ const Login = () => {
               </div>
             </div>
             <Button onClick={signInWithGoogle} className="w-full" variant="outline">
-              <Chrome className="mr-2 h-4 w-4" /> Sign in with Google
+              <Chrome className="mr-2 h-4 w-4" />
+              Sign in with Google
             </Button>
           </CardContent>
         </Card>
-
         <Alert>
           <Info className="h-4 w-4" />
           <AlertTitle>Faculty Login</AlertTitle>
           <AlertDescription>
-            Faculty members with <strong>@school.com</strong> email addresses will automatically 
-            receive admin privileges upon sign up.
+            Faculty members with <strong>@school.com</strong> email addresses will automatically receive admin privileges upon sign up.
           </AlertDescription>
         </Alert>
       </div>
