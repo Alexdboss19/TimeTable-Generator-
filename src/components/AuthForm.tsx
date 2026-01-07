@@ -5,8 +5,6 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useAuth } from "./AuthContext";
 import { showError } from "@/utils/toast";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Info } from "lucide-react";
 import { Eye, EyeOff } from "lucide-react";
 
 const AuthForm = () => {
@@ -87,15 +85,6 @@ const AuthForm = () => {
             {formLoading ? (isSignUp ? "Signing Up..." : "Signing In...") : (isSignUp ? "Sign Up" : "Sign In")}
           </Button>
         </form>
-        
-        <Alert className="mt-4">
-          <Info className="h-4 w-4" />
-          <AlertTitle>Faculty Members</AlertTitle>
-          <AlertDescription>
-            Faculty members with <strong>@school.com</strong> emails must use <strong>"Admin"</strong> as their password.
-            This password is fixed and cannot be changed.
-          </AlertDescription>
-        </Alert>
         
         <div className="mt-4 text-center text-sm">
           {isSignUp ? "Already have an account? " : "Don't have an account? "}

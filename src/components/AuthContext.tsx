@@ -9,9 +9,7 @@ import {
   updatePassword as firebaseUpdatePassword,
   GoogleAuthProvider,
   signInWithPopup,
-  User,
-  signInWithCredential,
-  EmailAuthProvider
+  User
 } from "firebase/auth";
 import { doc, setDoc, getDoc, updateDoc } from "firebase/firestore";
 import { showError, showSuccess } from "@/utils/toast";
@@ -37,14 +35,6 @@ interface AuthContextType {
 
 // Create context
 const AuthContext = createContext<AuthContextType | null>(null);
-
-// Validate admin password for school emails
-const validateAdminPassword = (email: string, password: string): boolean => {
-  if (email.endsWith("@school.com")) {
-    return password === "Admin";
-  }
-  return true;
-};
 
 // Custom hook to use auth context
 export const useAuth = () => {
@@ -97,21 +87,20 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
           
           if (userDoc.exists()) {
             const userData = userDoc.data();
-            setRole(userData.role || "user");
+            setRole(userData.role || "user"); // Default to 'user' if role is not set
             setEnrolledCourses(userData.enrolledCourses || []);
             setCoursePreferences(userData.coursePreferences || {});
           } else {
-            // Create user document if it doesn't exist
-            const defaultRole = currentUser.email?.endsWith("@school.com") ? "admin" : "user";
+            // Create user document if it doesn't exist, default to 'user' role
             await setDoc(userDocRef, {
               uid: currentUser.uid,
               email: currentUser.email,
-              role: defaultRole,
+              role: "user", // Default role for new users
               enrolledCourses: [],
               coursePreferences: {},
               createdAt: new Date()
             });
-            setRole(defaultRole);
+            setRole("user");
             setEnrolledCourses([]);
             setCoursePreferences({});
           }
@@ -139,19 +128,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       return;
     }
 
-    console.log("Attempting sign-in with:", { email, password: password ? "***" : "empty" });
-
-    if (!validateAdminPassword(email, password)) {
-      console.log("Admin password validation failed for:", email);
-      showError("Invalid admin password. For school accounts, password must be 'Admin'.");
-      throw new Error("Invalid admin password");
-    }
-
     setLoading(true);
     try {
-      console.log("Calling Firebase signInWithEmailAndPassword");
-      const result = await signInWithEmailAndPassword(auth, email, password);
-      console.log("Sign-in successful:", result.user?.email);
+      await signInWithEmailAndPassword(auth, email, password);
       showSuccess("Successfully logged in with email!");
     } catch (error: any) {
       console.error("Detailed sign-in error:", {
@@ -191,14 +170,13 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     try {
       const result = await createUserWithEmailAndPassword(auth, email, password);
       
-      // Create user document in Firestore
+      // Create user document in Firestore, default to 'user' role
       const userDocRef = doc(db, "users", result.user.uid);
-      const userRole = email.endsWith("@school.com") ? "admin" : "user";
       
       await setDoc(userDocRef, {
         uid: result.user.uid,
         email: result.user.email,
-        role: userRole,
+        role: "user", // Default role for new users
         enrolledCourses: [],
         coursePreferences: {},
         createdAt: new Date()
@@ -238,16 +216,15 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       const provider = new GoogleAuthProvider();
       const result = await signInWithPopup(auth, provider);
       
-      // Create user document if it doesn't exist
+      // Create user document if it doesn't exist, default to 'user' role
       const userDocRef = doc(db, "users", result.user.uid);
       const userDoc = await getDoc(userDocRef);
       
       if (!userDoc.exists()) {
-        const userRole = result.user.email?.endsWith("@school.com") ? "admin" : "user";
         await setDoc(userDocRef, {
           uid: result.user.uid,
           email: result.user.email,
-          role: userRole,
+          role: "user", // Default role for new users
           enrolledCourses: [],
           coursePreferences: {},
           createdAt: new Date()
@@ -294,12 +271,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     if (!auth || !user) {
       showError("You must be logged in to change your password.");
       throw new Error("User not authenticated");
-    }
-
-    // Prevent admin users from changing password
-    if (user.email?.endsWith("@school.com")) {
-      showError("Admin password is fixed and cannot be changed.");
-      throw new Error("Admin password cannot be changed");
     }
 
     if (newPassword.length < 6) {

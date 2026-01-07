@@ -54,14 +54,6 @@ const Login = () => {
           </CardContent>
         </Card>
         
-        <Alert>
-          <Info className="h-4 w-4" />
-          <AlertTitle>Faculty Login</AlertTitle>
-          <AlertDescription>
-            Faculty members with <strong>@school.com</strong> email addresses will automatically receive admin privileges upon sign up.
-          </AlertDescription>
-        </Alert>
-        
         {/* Show Firebase configuration error if needed */}
         {!import.meta.env.VITE_FIREBASE_API_KEY || import.meta.env.VITE_FIREBASE_API_KEY.startsWith("your_actual_") ? (
           <Alert variant="destructive">

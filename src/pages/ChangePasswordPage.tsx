@@ -22,12 +22,6 @@ const ChangePasswordPage = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
-    // Prevent admin users from changing password
-    if (user?.email?.endsWith("@school.com")) {
-      showError("Admin password is fixed and cannot be changed.");
-      return;
-    }
-    
     if (newPassword !== confirmPassword) {
       showError("Passwords do not match");
       return;
@@ -54,31 +48,6 @@ const ChangePasswordPage = () => {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gray-100 dark:bg-gray-900">
         <p className="text-lg text-gray-700 dark:text-gray-300">Please log in first.</p>
-      </div>
-    );
-  }
-
-  // Show special message for admin users
-  if (user.email?.endsWith("@school.com")) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-100 dark:bg-gray-900 p-4">
-        <Card className="w-full max-w-md">
-          <CardHeader className="text-center">
-            <CardTitle className="text-2xl">Admin Account</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <Alert variant="destructive">
-              <ShieldAlert className="h-4 w-4" />
-              <AlertTitle>Fixed Password</AlertTitle>
-              <AlertDescription>
-                As a school administrator, your password is fixed as "Admin" and cannot be changed for security reasons.
-              </AlertDescription>
-            </Alert>
-            <div className="mt-6 text-center">
-              <Button onClick={() => navigate("/")}>Return to Dashboard</Button>
-            </div>
-          </CardContent>
-        </Card>
       </div>
     );
   }
