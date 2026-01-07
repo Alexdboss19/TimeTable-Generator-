@@ -7,11 +7,11 @@ import {
   signOut, 
   onAuthStateChanged,
   updatePassword as firebaseUpdatePassword,
-  reauthenticateWithCredential,
-  EmailAuthProvider,
   GoogleAuthProvider,
   signInWithPopup,
-  User
+  User,
+  signInWithCredential,
+  EmailAuthProvider
 } from "firebase/auth";
 import { doc, setDoc, getDoc, updateDoc } from "firebase/firestore";
 import { showError, showSuccess } from "@/utils/toast";
@@ -139,18 +139,40 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       return;
     }
 
+    console.log("Attempting sign-in with:", { email, password: password ? "***" : "empty" });
+
     if (!validateAdminPassword(email, password)) {
+      console.log("Admin password validation failed for:", email);
       showError("Invalid admin password. For school accounts, password must be 'Admin'.");
       throw new Error("Invalid admin password");
     }
 
     setLoading(true);
     try {
+      console.log("Calling Firebase signInWithEmailAndPassword");
       const result = await signInWithEmailAndPassword(auth, email, password);
+      console.log("Sign-in successful:", result.user?.email);
       showSuccess("Successfully logged in with email!");
     } catch (error: any) {
-      console.error("Sign-in error:", error);
-      handleAuthError(error, "Email Sign-In");
+      console.error("Detailed sign-in error:", {
+        code: error.code,
+        message: error.message,
+        email: email,
+        timestamp: new Date().toISOString()
+      });
+      
+      // Handle specific credential errors
+      if (error.code === "auth/invalid-credential") {
+        showError("Invalid email or password. Please check your credentials and try again.");
+      } else if (error.code === "auth/invalid-email") {
+        showError("Invalid email address format.");
+      } else if (error.code === "auth/user-not-found") {
+        showError("No account found with this email address.");
+      } else if (error.code === "auth/wrong-password") {
+        showError("Incorrect password. Please try again.");
+      } else {
+        handleAuthError(error, "Email Sign-In");
+      }
       throw error;
     } finally {
       setLoading(false);
@@ -185,7 +207,19 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       showSuccess("Account created successfully!");
     } catch (error: any) {
       console.error("Sign-up error:", error);
-      handleAuthError(error, "Email Sign-Up");
+      
+      // Handle specific credential errors
+      if (error.code === "auth/invalid-credential") {
+        showError("Invalid email or password for sign up.");
+      } else if (error.code === "auth/email-already-in-use") {
+        showError("An account already exists with this email address.");
+      } else if (error.code === "auth/invalid-email") {
+        showError("Invalid email address format.");
+      } else if (error.code === "auth/weak-password") {
+        showError("Password should be at least 6 characters.");
+      } else {
+        handleAuthError(error, "Email Sign-Up");
+      }
       throw error;
     } finally {
       setLoading(false);
@@ -223,7 +257,15 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       showSuccess("Successfully signed in with Google!");
     } catch (error: any) {
       console.error("Google sign-in error:", error);
-      handleAuthError(error, "Google Sign-In");
+      
+      // Handle specific credential errors
+      if (error.code === "auth/invalid-credential") {
+        showError("Invalid Google credentials. Please try again.");
+      } else if (error.code === "auth/popup-closed-by-user") {
+        showError("Google sign-in was cancelled.");
+      } else {
+        handleAuthError(error, "Google Sign-In");
+      }
       throw error;
     } finally {
       setLoading(false);
@@ -270,7 +312,15 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       showSuccess("Password changed successfully!");
     } catch (error: any) {
       console.error("Password change error:", error);
-      handleAuthError(error, "Password Change");
+      
+      // Handle specific credential errors
+      if (error.code === "auth/weak-password") {
+        showError("Password is too weak. Please choose a stronger password.");
+      } else if (error.code === "auth/requires-recent-login") {
+        showError("For security, please log out and log back in before changing your password.");
+      } else {
+        handleAuthError(error, "Password Change");
+      }
       throw error;
     }
   };
@@ -362,6 +412,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         break;
       case "auth/popup-closed-by-user":
         // User closed the popup, don't show error
+        break;
+      case "auth/invalid-credential":
+        showError("Invalid credentials. Please check your email and password.");
         break;
       default:
         if (!navigator.onLine) {
