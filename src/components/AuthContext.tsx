@@ -307,7 +307,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       showError("Authentication is not properly configured. Please check your .env file.");
       return;
     }
-    
+
     try {
       await updatePassword(user, newPassword);
       
@@ -372,7 +372,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       showError("Database is not properly configured. Please check your .env file.");
       return;
     }
-    
+
     try {
       const userDocRef = doc(db, "users", user.uid);
       
@@ -419,7 +419,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       showError("Database is not properly configured. Please check your .env file.");
       return;
     }
-    
+
     try {
       const userDocRef = doc(db, "users", user.uid);
       

@@ -21,7 +21,25 @@ Object.entries(firebaseConfig).forEach(([key, value]) => {
   }
 });
 
-if (missingConfig.length > 0) {
+let app, auth, db, googleProvider;
+
+// Only initialize Firebase if we have all required config values
+if (missingConfig.length === 0) {
+  try {
+    // Initialize Firebase
+    app = initializeApp(firebaseConfig);
+    
+    // Export Firebase services
+    auth = getAuth(app);
+    db = getFirestore(app);
+    googleProvider = new GoogleAuthProvider();
+    
+    console.log("Firebase initialized successfully");
+  } catch (error) {
+    console.error("Firebase initialization error:", error);
+  }
+} else {
+  // Show a clear error message for missing configuration
   console.error("Missing Firebase configuration values for:", missingConfig.join(", "));
   console.error("Please check your .env file and ensure all Firebase configuration values are set.");
   console.error("Refer to README.md for setup instructions.");
@@ -34,24 +52,7 @@ if (missingConfig.length > 0) {
     console.error("3. Paste them in your .env file");
     console.error("4. Restart the development server");
   }
-}
-
-// Only initialize Firebase if we have all required config values
-let app, auth, db, googleProvider;
-
-if (missingConfig.length === 0) {
-  try {
-    // Initialize Firebase
-    app = initializeApp(firebaseConfig);
-    
-    // Export Firebase services
-    auth = getAuth(app);
-    db = getFirestore(app);
-    googleProvider = new GoogleAuthProvider();
-  } catch (error) {
-    console.error("Firebase initialization error:", error);
-  }
-} else {
+  
   // Export undefined services if config is missing
   auth = undefined;
   db = undefined;

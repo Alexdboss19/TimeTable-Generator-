@@ -8,7 +8,7 @@ import { Chrome } from "lucide-react";
 import AuthForm from "@/components/AuthForm";
 import { Separator } from "@/components/ui/separator";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Info } from "lucide-react";
+import { Info, AlertCircle } from "lucide-react";
 
 const Login = () => {
   const { user, signInWithGoogle, loading, needsPasswordReset } = useAuth();
@@ -49,11 +49,11 @@ const Login = () => {
               </div>
             </div>
             <Button onClick={signInWithGoogle} className="w-full" variant="outline">
-              <Chrome className="mr-2 h-4 w-4" />
-              Sign in with Google
+              <Chrome className="mr-2 h-4 w-4" /> Sign in with Google
             </Button>
           </CardContent>
         </Card>
+        
         <Alert>
           <Info className="h-4 w-4" />
           <AlertTitle>Faculty Login</AlertTitle>
@@ -61,6 +61,17 @@ const Login = () => {
             Faculty members with <strong>@school.com</strong> email addresses will automatically receive admin privileges upon sign up.
           </AlertDescription>
         </Alert>
+        
+        {/* Show Firebase configuration error if needed */}
+        {!import.meta.env.VITE_FIREBASE_API_KEY || import.meta.env.VITE_FIREBASE_API_KEY.startsWith("your_actual_") ? (
+          <Alert variant="destructive">
+            <AlertCircle className="h-4 w-4" />
+            <AlertTitle>Firebase Not Configured</AlertTitle>
+            <AlertDescription>
+              This application requires Firebase to be configured. Please follow the instructions in the README.md file to set up Firebase.
+            </AlertDescription>
+          </Alert>
+        ) : null}
       </div>
     </div>
   );
