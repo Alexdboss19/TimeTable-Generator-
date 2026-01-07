@@ -45,6 +45,11 @@ export const useAuth = () => {
   return context;
 };
 
+// Helper to determine if an email should be an admin
+const isAdminEmail = (email: string | null | undefined) => {
+  return email?.endsWith("@school.com") || false;
+};
+
 // AuthProvider component
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [user, setUser] = useState<User | null>(null);
@@ -81,29 +86,39 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       
       if (currentUser) {
         try {
-          // Fetch user role and data from Firestore
           const userDocRef = doc(db, "users", currentUser.uid);
           const userDoc = await getDoc(userDocRef);
           
+          let assignedRole: "admin" | "teacher" | "student" | "user" = "user";
+          let currentEnrolledCourses: string[] = [];
+          let currentCoursePreferences: { [courseId: string]: { day: string; time: string }[] } = {};
+
           if (userDoc.exists()) {
             const userData = userDoc.data();
-            setRole(userData.role || "user"); // Default to 'user' if role is not set
-            setEnrolledCourses(userData.enrolledCourses || []);
-            setCoursePreferences(userData.coursePreferences || {});
+            // Prioritize existing role, but promote to admin if @school.com and current role is 'user'
+            if (isAdminEmail(currentUser.email) && (userData.role === "user" || !userData.role)) {
+              assignedRole = "admin";
+              await updateDoc(userDocRef, { role: "admin" });
+            } else {
+              assignedRole = userData.role || "user";
+            }
+            currentEnrolledCourses = userData.enrolledCourses || [];
+            currentCoursePreferences = userData.coursePreferences || {};
           } else {
-            // Create user document if it doesn't exist, default to 'user' role
+            // New user, create document and assign role based on email
+            assignedRole = isAdminEmail(currentUser.email) ? "admin" : "user";
             await setDoc(userDocRef, {
               uid: currentUser.uid,
               email: currentUser.email,
-              role: "user", // Default role for new users
+              role: assignedRole,
               enrolledCourses: [],
               coursePreferences: {},
               createdAt: new Date()
             });
-            setRole("user");
-            setEnrolledCourses([]);
-            setCoursePreferences({});
           }
+          setRole(assignedRole);
+          setEnrolledCourses(currentEnrolledCourses);
+          setCoursePreferences(currentCoursePreferences);
         } catch (error) {
           console.error("Error fetching user data:", error);
           showError("Failed to load user data");
@@ -170,13 +185,14 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     try {
       const result = await createUserWithEmailAndPassword(auth, email, password);
       
-      // Create user document in Firestore, default to 'user' role
+      // Create user document in Firestore, assign role based on email
       const userDocRef = doc(db, "users", result.user.uid);
+      const assignedRole = isAdminEmail(email) ? "admin" : "user";
       
       await setDoc(userDocRef, {
         uid: result.user.uid,
         email: result.user.email,
-        role: "user", // Default role for new users
+        role: assignedRole,
         enrolledCourses: [],
         coursePreferences: {},
         createdAt: new Date()
@@ -216,15 +232,16 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       const provider = new GoogleAuthProvider();
       const result = await signInWithPopup(auth, provider);
       
-      // Create user document if it doesn't exist, default to 'user' role
+      // Create user document if it doesn't exist, assign role based on email
       const userDocRef = doc(db, "users", result.user.uid);
       const userDoc = await getDoc(userDocRef);
       
       if (!userDoc.exists()) {
+        const assignedRole = isAdminEmail(result.user.email) ? "admin" : "user";
         await setDoc(userDocRef, {
           uid: result.user.uid,
           email: result.user.email,
-          role: "user", // Default role for new users
+          role: assignedRole,
           enrolledCourses: [],
           coursePreferences: {},
           createdAt: new Date()
