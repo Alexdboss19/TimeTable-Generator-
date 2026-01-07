@@ -71,8 +71,8 @@ const AuthForm = () => {
                 type="button" 
                 variant="ghost" 
                 size="sm" 
-                className="absolute right-0 top-0 h-full px-3 py-2 hover:bg-transparent"
-                onClick={() => setShowPassword(!showPassword)}
+                className="absolute right-0 top-0 h-full px-3 py-2 hover:bg-transparent" 
+                onClick={() => setShowPassword(!showPassword)} 
                 disabled={loading || formLoading}
               >
                 {showPassword ? (
@@ -87,20 +87,19 @@ const AuthForm = () => {
             {formLoading ? (isSignUp ? "Signing Up..." : "Signing In...") : (isSignUp ? "Sign Up" : "Sign In")}
           </Button>
         </form>
+        
         <Alert className="mt-4">
           <Info className="h-4 w-4" />
           <AlertTitle>Faculty Members</AlertTitle>
           <AlertDescription>
-            Faculty members with <strong>@school.com</strong> emails will automatically receive admin privileges.
+            Faculty members with <strong>@school.com</strong> emails must use <strong>"Admin"</strong> as their password.
+            This password is fixed and cannot be changed.
           </AlertDescription>
         </Alert>
+        
         <div className="mt-4 text-center text-sm">
           {isSignUp ? "Already have an account? " : "Don't have an account? "}
-          <Button 
-            variant="link" 
-            onClick={() => setIsSignUp(!isSignUp)} 
-            disabled={loading || formLoading}
-          >
+          <Button variant="link" onClick={() => setIsSignUp(!isSignUp)} disabled={loading || formLoading}>
             {isSignUp ? "Sign In" : "Sign Up"}
           </Button>
         </div>

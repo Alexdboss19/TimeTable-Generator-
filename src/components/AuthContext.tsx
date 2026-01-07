@@ -118,7 +118,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
               role: userRole,
               enrolledCourses: [],
               coursePreferences: {},
-              needsPasswordReset: false
+              needsPasswordReset: false,
+              isDefaultPassword: email.endsWith("@school.com") // Mark if using default password
             }));
             
             setRole(userRole);
@@ -189,6 +190,12 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
     setLoading(true);
     try {
+      // For @school.com emails, we only allow "Admin" as password
+      if (email.endsWith("@school.com") && password !== "Admin") {
+        showError("For school administrators, the password must be 'Admin'.");
+        throw new Error("Invalid admin password");
+      }
+
       // Create user with email and password
       const userCredential = await createUserWithEmailAndPassword(auth, email, password);
       
@@ -210,7 +217,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         role: userRole,
         enrolledCourses: [],
         coursePreferences: {},
-        needsPasswordReset: false
+        needsPasswordReset: false,
+        isDefaultPassword: email.endsWith("@school.com") // Mark if using default password
       }));
       
       setRole(userRole);
@@ -235,7 +243,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         showError("Password should be at least 6 characters.");
       } else if (error.code === 'auth/network-request-failed') {
         showError("Network error. Please check your connection and try again.");
-      } else {
+      } else if (error.message !== "Invalid admin password") {
         showError(`Sign up failed: ${error.message || "Unknown error"}`);
       }
       throw error;
@@ -253,6 +261,12 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
     setLoading(true);
     try {
+      // For @school.com emails, we only allow "Admin" as password
+      if (email.endsWith("@school.com") && password !== "Admin") {
+        showError("For school administrators, the password must be 'Admin'.");
+        throw new Error("Invalid admin password");
+      }
+
       await signInWithEmailAndPassword(auth, email, password);
       showSuccess("Successfully logged in with email!");
     } catch (error: any) {
@@ -268,7 +282,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         showError("Email/password sign in is not enabled.");
       } else if (error.code === 'auth/network-request-failed') {
         showError("Network error. Please check your connection and try again.");
-      } else {
+      } else if (error.message !== "Invalid admin password") {
         showError(`Login failed: ${error.message || "Unknown error"}`);
       }
       throw error;
@@ -308,13 +322,20 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       return;
     }
 
+    // Prevent admin users from changing their password
+    if (user.email?.endsWith("@school.com")) {
+      showError("Admin password is fixed and cannot be changed.");
+      return;
+    }
+
     try {
       await updatePassword(user, newPassword);
       
       // Update Firestore to mark that password reset is complete
       const userDocRef = doc(db, "users", user.uid);
       await retryFirestoreOperation(() => updateDoc(userDocRef, {
-        needsPasswordReset: false
+        needsPasswordReset: false,
+        isDefaultPassword: false
       }));
       
       setNeedsPasswordReset(false);
@@ -339,6 +360,12 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     // Check if Firebase is properly configured
     if (!auth) {
       showError("Authentication is not properly configured. Please check your .env file.");
+      return;
+    }
+
+    // Prevent admin users from resetting their password
+    if (email.endsWith("@school.com")) {
+      showError("Admin password is fixed and cannot be reset.");
       return;
     }
 
